@@ -1,4 +1,4 @@
-# חומרים מאוירים של מאיר · Meir's Illustrated Materials
+# חומרים מאירים · Meir's Materials ("Illuminating Materials")
 
 First static draft of a Hebrew (RTL) site where Meir shares his illustrated
 worksheets, books, parasha videos and teacher materials.
