@@ -4,3 +4,4 @@ python-multipart
 email-validator
 pymupdf
 pillow
+azure-storage-blob

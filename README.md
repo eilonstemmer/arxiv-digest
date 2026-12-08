@@ -53,17 +53,27 @@ Tests: `pip install pytest httpx && pytest tests`
 - Printed booklets: customer fills details and pays; the order is fulfilled manually with the supplier.
 - All current content is demo content.
 
-## Live demo (Azure)
+## Live (Azure)
 
-Hosted as an Azure Storage static website:
-https://meirsmat15618.z16.web.core.windows.net/
+https://meirsmat15618.azurewebsites.net/
 
-Resource group `meirs-materials-rg`, storage account `meirsmat15618` (North Europe).
-To redeploy after changes:
+| Resource | Name | Tier |
+|---|---|---|
+| App Service (Linux, Python 3.12) | `meirsmat15618` on plan `meirs-materials-plan` (Sweden Central) | F1 free |
+| Storage account | `meirsmat15618` (North Europe) | Standard LRS, pay per use (cents) |
+| Blob container `pages` | booklet page images, private | |
+| Blob container `backups` | SQLite backup every 6 h (`app-latest.db`, `app-YYYY-MM-DD.db`) | |
+
+SQLite lives on the app's persistent `/home/data`. Keep the app at one instance.
+App settings: `DATA_DIR`, `AZURE_STORAGE_CONNECTION_STRING`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
+`COOKIE_SECURE=1`, `PAYMENTS=fake`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`.
+
+Deploy:
 
 ```
-az storage blob upload-batch --account-name meirsmat15618 --auth-mode key \
-  -d '$web' -s . --pattern '*.html' --overwrite
-az storage blob upload-batch --account-name meirsmat15618 --auth-mode key \
-  -d '$web' -s . --pattern 'assets/*' --overwrite
+zip -qr app.zip app site requirements.txt -x '*/__pycache__/*'
+az webapp deploy -n meirsmat15618 -g meirs-materials-rg --src-path app.zip --type zip
 ```
+
+F1 limits: 60 CPU-minutes/day, sleeps when idle (first visit after idle is slow), no custom
+domain. Move to B1 (~$13/month) when Meir launches with a real domain.

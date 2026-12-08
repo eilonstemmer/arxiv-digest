@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import datetime as dt
 import os
-import shutil
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
 from PIL import Image
+
+from app.render import cover_of
 
 SEED_PAGES = Path(__file__).parent / "seed_pages"
 
@@ -36,7 +37,7 @@ VIDEOS = [  # placeholder YouTube IDs: replace with Meir's unlisted videos in th
 ]
 
 
-def seed_if_empty(con: sqlite3.Connection, pages_dir: Path) -> None:
+def seed_if_empty(con: sqlite3.Connection, store) -> None:
     if con.execute("SELECT COUNT(*) FROM products").fetchone()[0]:
         return
     for i, (title, sub, kind, grades, price, pprice, color, badge) in enumerate(PRODUCTS, 1):
@@ -46,13 +47,10 @@ def seed_if_empty(con: sqlite3.Connection, pages_dir: Path) -> None:
             """INSERT INTO products(title, subtitle, kind, grades, price, print_price, color, badge,
                pages, published, in_sub) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)""",
             (title, sub, kind, grades, price, pprice, color, badge, len(files)))
-        dst = pages_dir / str(cur.lastrowid)
-        dst.mkdir(parents=True, exist_ok=True)
         for f in files:
-            shutil.copy(f, dst / f.name)
+            store.put(f"{cur.lastrowid}/{f.name}", f.read_bytes())
         if files:
-            img = Image.open(files[0])
-            img.resize((360, round(img.height * 360 / img.width))).convert("RGB").save(dst / "cover.jpg", quality=80)
+            store.put(f"{cur.lastrowid}/cover.jpg", cover_of(Image.open(files[0])))
     for title, minutes in VIDEOS:
         con.execute("INSERT INTO videos(title, youtube_id, minutes) VALUES (?, ?, ?)",
                     (title, "M7lc1UVf-VE", minutes))

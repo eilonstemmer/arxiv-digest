@@ -1,6 +1,7 @@
 """חומרים מאירים: backend. FastAPI + SQLite. Serves the static site and the /api routes."""
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import datetime as dt
 import hashlib
@@ -13,15 +14,17 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field
 
 from app import render
+from app.storage import Store
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("DATA_DIR", ROOT / "data"))
-PAGES = DATA / "pages"
+PAGES = DATA / "pages"  # used only when Blob storage is not configured
+STORE: Store | None = None
+BACKUP_HOURS = 6
 PAYMENTS = os.environ.get("PAYMENTS", "fake")  # only "fake" exists until a provider is chosen
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
 SESSION_DAYS = 30
@@ -79,16 +82,18 @@ def db():  # FastAPI dependency: one connection per request
 
 
 def init_db() -> None:
+    global STORE
     DATA.mkdir(parents=True, exist_ok=True)
-    PAGES.mkdir(parents=True, exist_ok=True)
+    STORE = Store(PAGES)
     con = connect()
-    con.execute("PRAGMA journal_mode = WAL")
+    # No WAL: App Service /home is a network share, where WAL is unsafe. One app instance only.
+    con.execute("PRAGMA journal_mode = DELETE")
     con.executescript(SCHEMA)
     for k, v in DEFAULT_SETTINGS.items():
         con.execute("INSERT OR IGNORE INTO settings VALUES (?, ?)", (k, v))
     con.commit()
     from app.seed import ensure_admin, seed_if_empty
-    seed_if_empty(con, PAGES)
+    seed_if_empty(con, STORE)
     ensure_admin(con, hash_pw)
     con.commit()
     con.close()
@@ -186,10 +191,34 @@ def has_subscription(con: sqlite3.Connection, user: sqlite3.Row | None) -> bool:
 
 # ---------- app ----------
 
+def backup_db() -> None:
+    """Copy the SQLite database to the private 'backups' Blob container (no-op without Blob)."""
+    if STORE is None or STORE.blob is None:
+        return
+    src, tmp = connect(), sqlite3.connect(":memory:")
+    src.backup(tmp)
+    src.close()
+    data = tmp.serialize()
+    tmp.close()
+    STORE.backup(f"app-{dt.date.today().isoformat()}.db", data)
+    STORE.backup("app-latest.db", data)
+
+
+async def backup_loop() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(backup_db)
+        except Exception as e:  # keep serving even if a backup fails
+            print("backup failed:", type(e).__name__)
+        await asyncio.sleep(BACKUP_HOURS * 3600)
+
+
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    task = asyncio.create_task(backup_loop())
     yield
+    task.cancel()
 
 
 app = FastAPI(title="חומרים מאירים", docs_url=None, redoc_url=None, lifespan=lifespan)
@@ -303,10 +332,10 @@ def product(pid: int, con=Depends(db), user=Depends(current_user)):
 @app.get("/api/cover/{pid}")
 def cover(pid: int, con=Depends(db), user=Depends(current_user)):
     get_product(con, pid, user)
-    path = PAGES / str(pid) / "cover.jpg"
-    if not path.exists():
+    data = STORE.get(f"{pid}/cover.jpg")
+    if data is None:
         raise HTTPException(404)
-    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
 
 
 @app.get("/api/view/{pid}/{n}")
@@ -314,12 +343,12 @@ def view_page(pid: int, n: int, con=Depends(db), user=Depends(require_user)):
     p = get_product(con, pid, user)
     if not can_view(con, user, p):
         raise HTTPException(403, "אין גישה לחוברת זו")
-    path = PAGES / str(pid) / f"{n}.jpg"
-    if not 1 <= n <= p["pages"] or not path.exists():
+    data = STORE.get(f"{pid}/{n}.jpg") if 1 <= n <= p["pages"] else None
+    if data is None:
         raise HTTPException(404)
     school = school_of(con, user)
     label = f"{user['email']} · {school['code'] if school else 'personal'} · {today()}"
-    return Response(render.watermarked(path, label), media_type="image/jpeg",
+    return Response(render.watermarked(data, label), media_type="image/jpeg",
                     headers={"Cache-Control": "no-store, private", "X-Robots-Tag": "noindex"})
 
 
@@ -464,6 +493,17 @@ def admin_products(con=Depends(db), user=Depends(require_admin)):
     return [product_json(con, user, p) for p in con.execute("SELECT * FROM products ORDER BY id DESC")]
 
 
+def save_pages(pid: int, data: bytes, filename: str) -> int:
+    try:
+        files = render.render_upload(data, filename)
+    except Exception:
+        raise HTTPException(400, "לא ניתן לקרוא את הקובץ. יש להעלות PDF או תמונה.")
+    STORE.delete_prefix(f"{pid}/")
+    for name, blob in files.items():
+        STORE.put(f"{pid}/{name}", blob)
+    return len(files) - 1  # minus cover
+
+
 def _opt_int(v: str | None) -> int | None:
     return int(v) if v not in (None, "") else None
 
@@ -481,8 +521,7 @@ async def admin_create_product(
         (title, subtitle, kind, grades, price, _opt_int(print_price), color, int(in_sub), int(published)))
     pid = cur.lastrowid
     if file is not None and file.filename:
-        n = render.store_upload(await file.read(), file.filename, PAGES / str(pid))
-        con.execute("UPDATE products SET pages = ? WHERE id = ?", (n, pid))
+        con.execute("UPDATE products SET pages = ? WHERE id = ?", (save_pages(pid, await file.read(), file.filename), pid))
     return {"id": pid}
 
 
@@ -490,7 +529,7 @@ async def admin_create_product(
 async def admin_upload(pid: int, file: UploadFile = File(...), con=Depends(db), _=Depends(require_admin)):
     if not con.execute("SELECT 1 FROM products WHERE id = ?", (pid,)).fetchone():
         raise HTTPException(404)
-    n = render.store_upload(await file.read(), file.filename or "", PAGES / str(pid))
+    n = save_pages(pid, await file.read(), file.filename or "")
     con.execute("UPDATE products SET pages = ? WHERE id = ?", (n, pid))
     return {"pages": n}
 
