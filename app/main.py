@@ -1,0 +1,597 @@
+"""חומרים מאירים: backend. FastAPI + SQLite. Serves the static site and the /api routes."""
+from __future__ import annotations
+
+import contextlib
+import datetime as dt
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, EmailStr, Field
+
+from app import render
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = Path(os.environ.get("DATA_DIR", ROOT / "data"))
+PAGES = DATA / "pages"
+PAYMENTS = os.environ.get("PAYMENTS", "fake")  # only "fake" exists until a provider is chosen
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
+SESSION_DAYS = 30
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS schools(
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT UNIQUE NOT NULL,
+  seats INTEGER NOT NULL, expires TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, pw TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'member', school_id INTEGER REFERENCES schools(id),
+  active INTEGER NOT NULL DEFAULT 1, created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS sessions(
+  token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS products(
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'booklet', grades TEXT NOT NULL DEFAULT '',
+  price INTEGER NOT NULL DEFAULT 0, print_price INTEGER, color TEXT NOT NULL DEFAULT 'c1',
+  pages INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 0,
+  in_sub INTEGER NOT NULL DEFAULT 1, badge TEXT NOT NULL DEFAULT '',
+  created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS purchases(
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+  product_id INTEGER NOT NULL REFERENCES products(id), amount INTEGER NOT NULL,
+  created TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id, product_id));
+CREATE TABLE IF NOT EXISTS orders(
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id),
+  payload TEXT NOT NULL, amount INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+  created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS videos(
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, youtube_id TEXT NOT NULL,
+  minutes INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 1,
+  created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+DEFAULT_SETTINGS = {"seat_price": "100", "min_seats": "3"}
+
+
+# ---------- database ----------
+
+def connect() -> sqlite3.Connection:
+    con = sqlite3.connect(DATA / "app.db", timeout=10, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    return con
+
+
+def db():  # FastAPI dependency: one connection per request
+    con = connect()
+    try:
+        yield con
+        con.commit()
+    finally:
+        con.close()
+
+
+def init_db() -> None:
+    DATA.mkdir(parents=True, exist_ok=True)
+    PAGES.mkdir(parents=True, exist_ok=True)
+    con = connect()
+    con.execute("PRAGMA journal_mode = WAL")
+    con.executescript(SCHEMA)
+    for k, v in DEFAULT_SETTINGS.items():
+        con.execute("INSERT OR IGNORE INTO settings VALUES (?, ?)", (k, v))
+    con.commit()
+    from app.seed import ensure_admin, seed_if_empty
+    seed_if_empty(con, PAGES)
+    ensure_admin(con, hash_pw)
+    con.commit()
+    con.close()
+
+
+def setting(con: sqlite3.Connection, key: str) -> int:
+    return int(con.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()[0])
+
+
+def today() -> str:
+    return dt.date.today().isoformat()
+
+
+# ---------- auth ----------
+
+def hash_pw(pw: str) -> str:
+    salt = secrets.token_bytes(16)
+    h = hashlib.scrypt(pw.encode(), salt=salt, n=2**14, r=8, p=1)
+    return salt.hex() + ":" + h.hex()
+
+
+def check_pw(pw: str, stored: str) -> bool:
+    salt, h = stored.split(":")
+    test = hashlib.scrypt(pw.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1)
+    return hmac.compare_digest(test.hex(), h)
+
+
+def start_session(con: sqlite3.Connection, resp: Response, user_id: int) -> None:
+    # One active session per account: a new login signs out other devices (stops account sharing).
+    con.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+    token = secrets.token_urlsafe(32)
+    exp = (dt.datetime.now(dt.UTC) + dt.timedelta(days=SESSION_DAYS)).isoformat()
+    con.execute("INSERT INTO sessions VALUES (?, ?, ?)", (token, user_id, exp))
+    resp.set_cookie("sid", token, max_age=SESSION_DAYS * 86400, httponly=True,
+                    samesite="lax", secure=COOKIE_SECURE)
+
+
+def current_user(request: Request, con: sqlite3.Connection = Depends(db)) -> sqlite3.Row | None:
+    token = request.cookies.get("sid")
+    if not token:
+        return None
+    return con.execute(
+        """SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+           WHERE s.token = ? AND s.expires > ? AND u.active = 1""",
+        (token, dt.datetime.now(dt.UTC).isoformat()),
+    ).fetchone()
+
+
+def require_user(user: sqlite3.Row | None = Depends(current_user)) -> sqlite3.Row:
+    if user is None:
+        raise HTTPException(401, "יש להתחבר")
+    return user
+
+
+def require_admin(user: sqlite3.Row = Depends(require_user)) -> sqlite3.Row:
+    if user["role"] != "admin":
+        raise HTTPException(403, "אין הרשאה")
+    return user
+
+
+def school_of(con: sqlite3.Connection, user: sqlite3.Row | None) -> sqlite3.Row | None:
+    if user is None or user["school_id"] is None:
+        return None
+    return con.execute("SELECT * FROM schools WHERE id = ?", (user["school_id"],)).fetchone()
+
+
+def seats_used(con: sqlite3.Connection, school_id: int) -> int:
+    return con.execute(
+        "SELECT COUNT(*) FROM users WHERE school_id = ? AND active = 1", (school_id,)
+    ).fetchone()[0]
+
+
+def can_view(con: sqlite3.Connection, user: sqlite3.Row | None, p: sqlite3.Row) -> bool:
+    if user is None:
+        return False
+    if user["role"] == "admin":
+        return True
+    if p["kind"] == "teacher" and user["role"] not in ("teacher", "coordinator"):
+        return False
+    if con.execute("SELECT 1 FROM purchases WHERE user_id = ? AND product_id = ?",
+                   (user["id"], p["id"])).fetchone():
+        return True
+    school = school_of(con, user)
+    return bool(p["in_sub"] and school and school["expires"] >= today())
+
+
+def has_subscription(con: sqlite3.Connection, user: sqlite3.Row | None) -> bool:
+    if user is None:
+        return False
+    if user["role"] == "admin":
+        return True
+    school = school_of(con, user)
+    return bool(school and school["expires"] >= today())
+
+
+# ---------- app ----------
+
+@contextlib.asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="חומרים מאירים", docs_url=None, redoc_url=None, lifespan=lifespan)
+
+
+class Register(BaseModel):
+    email: EmailStr
+    name: str = Field(min_length=2, max_length=80)
+    password: str = Field(min_length=8, max_length=200)
+    code: str | None = None  # school code: join a subscription
+    role: str = "student"  # student | teacher (only with code)
+
+
+class Login(BaseModel):
+    email: EmailStr
+    password: str
+
+
+def me_json(con: sqlite3.Connection, user: sqlite3.Row | None) -> dict[str, Any]:
+    if user is None:
+        return {"user": None}
+    school = school_of(con, user)
+    out: dict[str, Any] = {"user": {"id": user["id"], "name": user["name"], "email": user["email"],
+                                    "role": user["role"]}, "school": None}
+    if school:
+        out["school"] = {"name": school["name"], "expires": school["expires"],
+                         "active": school["expires"] >= today()}
+        if user["role"] == "coordinator":
+            out["school"].update(code=school["code"], seats=school["seats"],
+                                 used=seats_used(con, school["id"]))
+    return out
+
+
+@app.get("/api/me")
+def me(con=Depends(db), user=Depends(current_user)):
+    return me_json(con, user)
+
+
+@app.post("/api/register")
+def register(body: Register, resp: Response, con=Depends(db)):
+    email = body.email.lower()
+    if con.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+        raise HTTPException(409, "כתובת הדוא״ל כבר רשומה")
+    school_id = None
+    role = "member"
+    if body.code:
+        school = con.execute("SELECT * FROM schools WHERE code = ?", (body.code.strip().upper(),)).fetchone()
+        if not school or school["expires"] < today():
+            raise HTTPException(400, "קוד בית ספר לא תקין או שפג תוקפו")
+        if seats_used(con, school["id"]) >= school["seats"]:
+            raise HTTPException(400, "כל המקומות במנוי תפוסים. יש לפנות לרכז בית הספר.")
+        school_id = school["id"]
+        role = "teacher" if body.role == "teacher" else "student"
+    cur = con.execute("INSERT INTO users(email, name, pw, role, school_id) VALUES (?, ?, ?, ?, ?)",
+                      (email, body.name.strip(), hash_pw(body.password), role, school_id))
+    start_session(con, resp, cur.lastrowid)
+    return me_json(con, con.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone())
+
+
+@app.post("/api/login")
+def login(body: Login, resp: Response, con=Depends(db)):
+    user = con.execute("SELECT * FROM users WHERE email = ?", (body.email.lower(),)).fetchone()
+    if not user or not check_pw(body.password, user["pw"]):
+        raise HTTPException(401, "דוא״ל או סיסמה שגויים")
+    if not user["active"]:
+        raise HTTPException(403, "החשבון מושהה")
+    start_session(con, resp, user["id"])
+    return me_json(con, user)
+
+
+@app.post("/api/logout")
+def logout(request: Request, resp: Response, con=Depends(db)):
+    con.execute("DELETE FROM sessions WHERE token = ?", (request.cookies.get("sid", ""),))
+    resp.delete_cookie("sid")
+    return {"ok": True}
+
+
+@app.get("/api/settings")
+def public_settings(con=Depends(db)):
+    return {"seat_price": setting(con, "seat_price"), "min_seats": setting(con, "min_seats")}
+
+
+def product_json(con: sqlite3.Connection, user: sqlite3.Row | None, p: sqlite3.Row) -> dict[str, Any]:
+    return {k: p[k] for k in ("id", "title", "subtitle", "kind", "grades", "price", "print_price",
+                              "color", "pages", "badge", "in_sub", "published")} | {
+        "access": can_view(con, user, p)}
+
+
+@app.get("/api/products")
+def products(kind: str | None = None, con=Depends(db), user=Depends(current_user)):
+    q, args = "SELECT * FROM products WHERE published = 1", []
+    if kind:
+        q += " AND kind = ?"
+        args.append(kind)
+    rows = con.execute(q + " ORDER BY id", args).fetchall()
+    return [product_json(con, user, p) for p in rows]
+
+
+def get_product(con: sqlite3.Connection, pid: int, user: sqlite3.Row | None) -> sqlite3.Row:
+    p = con.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
+    if not p or (not p["published"] and (user is None or user["role"] != "admin")):
+        raise HTTPException(404, "לא נמצא")
+    return p
+
+
+@app.get("/api/products/{pid}")
+def product(pid: int, con=Depends(db), user=Depends(current_user)):
+    return product_json(con, user, get_product(con, pid, user))
+
+
+@app.get("/api/cover/{pid}")
+def cover(pid: int, con=Depends(db), user=Depends(current_user)):
+    get_product(con, pid, user)
+    path = PAGES / str(pid) / "cover.jpg"
+    if not path.exists():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/api/view/{pid}/{n}")
+def view_page(pid: int, n: int, con=Depends(db), user=Depends(require_user)):
+    p = get_product(con, pid, user)
+    if not can_view(con, user, p):
+        raise HTTPException(403, "אין גישה לחוברת זו")
+    path = PAGES / str(pid) / f"{n}.jpg"
+    if not 1 <= n <= p["pages"] or not path.exists():
+        raise HTTPException(404)
+    school = school_of(con, user)
+    label = f"{user['email']} · {school['code'] if school else 'personal'} · {today()}"
+    return Response(render.watermarked(path, label), media_type="image/jpeg",
+                    headers={"Cache-Control": "no-store, private", "X-Robots-Tag": "noindex"})
+
+
+@app.get("/api/videos")
+def videos(con=Depends(db), user=Depends(current_user)):
+    ok = has_subscription(con, user)
+    rows = con.execute("SELECT * FROM videos WHERE published = 1 ORDER BY id DESC").fetchall()
+    return {"access": ok, "videos": [{"id": v["id"], "title": v["title"], "minutes": v["minutes"],
+                                      "youtube_id": v["youtube_id"] if ok else None} for v in rows]}
+
+
+# ---------- checkout ----------
+
+class Shipping(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    phone: str = Field(min_length=7, max_length=20)
+    address: str = Field(min_length=3, max_length=200)
+    city: str = Field(min_length=2, max_length=60)
+
+
+class Checkout(BaseModel):
+    kind: str  # digital | print | subscription | seats
+    product_id: int | None = None
+    qty: int = Field(1, ge=1, le=500)
+    seats: int = Field(0, ge=0, le=5000)
+    school_name: str | None = Field(None, max_length=120)
+    shipping: Shipping | None = None
+
+
+@app.post("/api/checkout")
+def checkout(body: Checkout, con=Depends(db), user=Depends(require_user)):
+    payload: dict[str, Any] = {}
+    if body.kind in ("digital", "print"):
+        p = get_product(con, body.product_id or 0, user)
+        if body.kind == "digital":
+            if can_view(con, user, p):
+                raise HTTPException(400, "כבר יש לך גישה לחוברת זו")
+            amount = p["price"]
+        else:
+            if p["print_price"] is None:
+                raise HTTPException(400, "אין גרסה מודפסת לחוברת זו")
+            if body.shipping is None:
+                raise HTTPException(400, "חסרים פרטי משלוח")
+            amount = p["print_price"] * body.qty
+            payload.update(qty=body.qty, shipping=body.shipping.model_dump())
+        payload.update(product_id=p["id"], title=f"{p['title']} {p['subtitle']}".strip())
+    elif body.kind == "subscription":
+        if user["school_id"] is not None:
+            raise HTTPException(400, "החשבון כבר משויך למנוי")
+        if body.seats < setting(con, "min_seats"):
+            raise HTTPException(400, f"מינימום {setting(con, 'min_seats')} מקומות")
+        if not body.school_name:
+            raise HTTPException(400, "חסר שם המוסד")
+        amount = body.seats * setting(con, "seat_price")
+        payload.update(seats=body.seats, school_name=body.school_name.strip())
+    elif body.kind == "seats":
+        if user["role"] != "coordinator":
+            raise HTTPException(403, "רק רכז המנוי יכול להוסיף מקומות")
+        if body.seats < 1:
+            raise HTTPException(400, "יש לבחור מספר מקומות")
+        amount = body.seats * setting(con, "seat_price")
+        payload.update(seats=body.seats)
+    else:
+        raise HTTPException(400, "סוג הזמנה לא מוכר")
+    cur = con.execute("INSERT INTO orders(kind, user_id, payload, amount) VALUES (?, ?, ?, ?)",
+                      (body.kind, user["id"], json.dumps(payload, ensure_ascii=False), amount))
+    # A real provider would return its hosted payment page URL here.
+    return {"order_id": cur.lastrowid, "amount": amount, "redirect": f"/pay.html?order={cur.lastrowid}"}
+
+
+def own_order(con: sqlite3.Connection, oid: int, user: sqlite3.Row) -> sqlite3.Row:
+    o = con.execute("SELECT * FROM orders WHERE id = ? AND user_id = ?", (oid, user["id"])).fetchone()
+    if not o:
+        raise HTTPException(404, "הזמנה לא נמצאה")
+    return o
+
+
+@app.get("/api/orders/{oid}")
+def order(oid: int, con=Depends(db), user=Depends(require_user)):
+    o = own_order(con, oid, user)
+    return {"id": o["id"], "kind": o["kind"], "amount": o["amount"], "status": o["status"],
+            "payload": json.loads(o["payload"])}
+
+
+def new_code(con: sqlite3.Connection) -> str:
+    while True:
+        code = f"MEIR-{secrets.randbelow(9000) + 1000}"
+        if not con.execute("SELECT 1 FROM schools WHERE code = ?", (code,)).fetchone():
+            return code
+
+
+def fulfill(con: sqlite3.Connection, o: sqlite3.Row) -> None:
+    """Apply a paid order. Called by the payment confirmation (fake now, provider webhook later)."""
+    data = json.loads(o["payload"])
+    if o["kind"] == "digital":
+        con.execute("INSERT OR IGNORE INTO purchases(user_id, product_id, amount) VALUES (?, ?, ?)",
+                    (o["user_id"], data["product_id"], o["amount"]))
+    elif o["kind"] == "subscription":
+        expires = (dt.date.today() + dt.timedelta(days=365)).isoformat()
+        cur = con.execute("INSERT INTO schools(name, code, seats, expires) VALUES (?, ?, ?, ?)",
+                          (data["school_name"], new_code(con), data["seats"], expires))
+        con.execute("UPDATE users SET school_id = ?, role = CASE WHEN role = 'admin' THEN role ELSE 'coordinator' END WHERE id = ?",
+                    (cur.lastrowid, o["user_id"]))
+    elif o["kind"] == "seats":
+        user = con.execute("SELECT * FROM users WHERE id = ?", (o["user_id"],)).fetchone()
+        con.execute("UPDATE schools SET seats = seats + ? WHERE id = ?", (data["seats"], user["school_id"]))
+    # print: nothing automatic; it waits in the admin print-orders list.
+    con.execute("UPDATE orders SET status = 'paid' WHERE id = ?", (o["id"],))
+
+
+@app.post("/api/pay/fake/{oid}")
+def fake_pay(oid: int, con=Depends(db), user=Depends(require_user)):
+    if PAYMENTS != "fake":
+        raise HTTPException(404)
+    o = own_order(con, oid, user)
+    if o["status"] == "pending":
+        fulfill(con, o)
+    return me_json(con, con.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone())
+
+
+# ---------- admin ----------
+
+@app.get("/api/admin/overview")
+def admin_overview(con=Depends(db), _=Depends(require_admin)):
+    month = dt.date.today().strftime("%Y-%m")
+    one = lambda q, *a: con.execute(q, a).fetchone()[0]  # noqa: E731
+    recent = con.execute(
+        """SELECT o.id, o.kind, o.amount, o.status, o.created, o.payload, u.name, u.email
+           FROM orders o JOIN users u ON u.id = o.user_id WHERE o.status != 'pending'
+           ORDER BY o.id DESC LIMIT 20""").fetchall()
+    return {
+        "revenue_month": one("SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status != 'pending' AND created LIKE ?", month + "%"),
+        "users": one("SELECT COUNT(*) FROM users"),
+        "schools": one("SELECT COUNT(*) FROM schools WHERE expires >= ?", today()),
+        "print_open": one("SELECT COUNT(*) FROM orders WHERE kind = 'print' AND status = 'paid'"),
+        "recent": [dict(r) | {"payload": json.loads(r["payload"])} for r in recent],
+    }
+
+
+@app.get("/api/admin/products")
+def admin_products(con=Depends(db), user=Depends(require_admin)):
+    return [product_json(con, user, p) for p in con.execute("SELECT * FROM products ORDER BY id DESC")]
+
+
+def _opt_int(v: str | None) -> int | None:
+    return int(v) if v not in (None, "") else None
+
+
+@app.post("/api/admin/products")
+async def admin_create_product(
+    title: str = Form(...), subtitle: str = Form(""), kind: str = Form("booklet"),
+    grades: str = Form(""), price: int = Form(0), print_price: str | None = Form(None),
+    color: str = Form("c1"), in_sub: bool = Form(True), published: bool = Form(False),
+    file: UploadFile | None = File(None), con=Depends(db), _=Depends(require_admin),
+):
+    cur = con.execute(
+        """INSERT INTO products(title, subtitle, kind, grades, price, print_price, color, in_sub, published)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (title, subtitle, kind, grades, price, _opt_int(print_price), color, int(in_sub), int(published)))
+    pid = cur.lastrowid
+    if file is not None and file.filename:
+        n = render.store_upload(await file.read(), file.filename, PAGES / str(pid))
+        con.execute("UPDATE products SET pages = ? WHERE id = ?", (n, pid))
+    return {"id": pid}
+
+
+@app.post("/api/admin/products/{pid}/file")
+async def admin_upload(pid: int, file: UploadFile = File(...), con=Depends(db), _=Depends(require_admin)):
+    if not con.execute("SELECT 1 FROM products WHERE id = ?", (pid,)).fetchone():
+        raise HTTPException(404)
+    n = render.store_upload(await file.read(), file.filename or "", PAGES / str(pid))
+    con.execute("UPDATE products SET pages = ? WHERE id = ?", (n, pid))
+    return {"pages": n}
+
+
+PRODUCT_FIELDS = {"title", "subtitle", "kind", "grades", "price", "print_price", "color", "published", "in_sub", "badge"}
+
+
+@app.patch("/api/admin/products/{pid}")
+def admin_update_product(pid: int, body: dict[str, Any], con=Depends(db), _=Depends(require_admin)):
+    fields = {k: v for k, v in body.items() if k in PRODUCT_FIELDS}
+    if fields:
+        con.execute(f"UPDATE products SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?",
+                    (*fields.values(), pid))
+    return {"ok": True}
+
+
+@app.get("/api/admin/orders")
+def admin_orders(kind: str | None = None, con=Depends(db), _=Depends(require_admin)):
+    q = """SELECT o.*, u.name, u.email FROM orders o JOIN users u ON u.id = o.user_id
+           WHERE o.status != 'pending'"""
+    args: list[Any] = []
+    if kind:
+        q += " AND o.kind = ?"
+        args.append(kind)
+    rows = con.execute(q + " ORDER BY o.id DESC", args).fetchall()
+    return [dict(r) | {"payload": json.loads(r["payload"])} for r in rows]
+
+
+@app.patch("/api/admin/orders/{oid}")
+def admin_update_order(oid: int, body: dict[str, Any], con=Depends(db), _=Depends(require_admin)):
+    if body.get("status") not in ("paid", "shipped"):
+        raise HTTPException(400)
+    con.execute("UPDATE orders SET status = ? WHERE id = ? AND status != 'pending'", (body["status"], oid))
+    return {"ok": True}
+
+
+@app.get("/api/admin/users")
+def admin_users(con=Depends(db), _=Depends(require_admin)):
+    rows = con.execute(
+        """SELECT u.id, u.email, u.name, u.role, u.active, u.created, s.name AS school, s.code
+           FROM users u LEFT JOIN schools s ON s.id = u.school_id ORDER BY u.id DESC""").fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.patch("/api/admin/users/{uid}")
+def admin_update_user(uid: int, body: dict[str, Any], con=Depends(db), admin=Depends(require_admin)):
+    if "active" in body:
+        if uid == admin["id"]:
+            raise HTTPException(400, "אי אפשר להשהות את עצמך")
+        con.execute("UPDATE users SET active = ? WHERE id = ?", (int(bool(body["active"])), uid))
+        con.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
+    return {"ok": True}
+
+
+@app.get("/api/admin/schools")
+def admin_schools(con=Depends(db), _=Depends(require_admin)):
+    rows = con.execute("SELECT * FROM schools ORDER BY id DESC").fetchall()
+    return [dict(r) | {"used": seats_used(con, r["id"])} for r in rows]
+
+
+@app.patch("/api/admin/schools/{sid}")
+def admin_update_school(sid: int, body: dict[str, Any], con=Depends(db), _=Depends(require_admin)):
+    if "seats" in body:
+        con.execute("UPDATE schools SET seats = ? WHERE id = ?", (max(0, int(body["seats"])), sid))
+    if "expires" in body:
+        dt.date.fromisoformat(body["expires"])
+        con.execute("UPDATE schools SET expires = ? WHERE id = ?", (body["expires"], sid))
+    return {"ok": True}
+
+
+@app.put("/api/admin/settings")
+def admin_settings(body: dict[str, Any], con=Depends(db), _=Depends(require_admin)):
+    for k in DEFAULT_SETTINGS:
+        if k in body:
+            con.execute("UPDATE settings SET value = ? WHERE key = ?", (str(max(1, int(body[k]))), k))
+    return public_settings(con)
+
+
+@app.get("/api/admin/videos")
+def admin_videos(con=Depends(db), _=Depends(require_admin)):
+    return [dict(r) for r in con.execute("SELECT * FROM videos ORDER BY id DESC")]
+
+
+@app.post("/api/admin/videos")
+def admin_add_video(body: dict[str, Any], con=Depends(db), _=Depends(require_admin)):
+    yid = str(body.get("youtube_id", "")).strip()
+    if "v=" in yid:
+        yid = yid.split("v=")[1].split("&")[0]
+    yid = yid.rsplit("/", 1)[-1]
+    if not body.get("title") or not yid:
+        raise HTTPException(400, "חסרים שם וקישור")
+    con.execute("INSERT INTO videos(title, youtube_id, minutes) VALUES (?, ?, ?)",
+                (body["title"], yid, int(body.get("minutes") or 0)))
+    return {"ok": True}
+
+
+@app.delete("/api/admin/videos/{vid}")
+def admin_delete_video(vid: int, con=Depends(db), _=Depends(require_admin)):
+    con.execute("DELETE FROM videos WHERE id = ?", (vid,))
+    return {"ok": True}
+
+
+# Static site last, so /api wins.
+app.mount("/", StaticFiles(directory=ROOT / "site", html=True), name="site")

@@ -1,0 +1,149 @@
+// Admin area. All data from /api/admin/* (server checks the admin role on every call).
+document.addEventListener("me-ready", async () => {
+  const loginForm = $("#admin-login"), appEl = $("#admin-app");
+  if (ME.user?.role !== "admin") {
+    loginForm.hidden = false;
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const me = await api("/login", { json: formData(loginForm) });
+        if (me.user.role !== "admin") return say(loginForm, "לחשבון זה אין הרשאת ניהול");
+        location.reload();
+      } catch (err) { say(loginForm, err.message); }
+    });
+    return;
+  }
+  appEl.hidden = false;
+
+  const kindName = { booklet: "חוברת", teacher: "למורה", extra: "תוספת" };
+  const orderName = { digital: "גישה דיגיטלית", print: "מודפס", subscription: "מנוי", seats: "מקומות נוספים" };
+  const roleName = { admin: "מנהל", coordinator: "רכז", teacher: "מורה", student: "תלמיד", member: "אישי" };
+  const date = (s) => (s || "").slice(0, 10);
+  const table = (head, rows) => `<table class="tbl"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${head.length}" class="muted">אין נתונים</td></tr>`}</tbody></table>`;
+  const what = (o) => o.kind === "subscription" ? `${o.payload.school_name} · ${o.payload.seats} מקומות`
+    : o.kind === "seats" ? `${o.payload.seats} מקומות` : `${o.payload.title || ""}${o.payload.qty ? " × " + o.payload.qty : ""}`;
+
+  const tabs = {
+    async overview() {
+      const d = await api("/admin/overview");
+      $("#overview").innerHTML = `<div class="stats">
+        <div class="stat"><span>הכנסות החודש</span><b>${nis(d.revenue_month)}</b></div>
+        <div class="stat"><span>משתמשים</span><b>${d.users}</b></div>
+        <div class="stat"><span>מנויים פעילים</span><b>${d.schools}</b></div>
+        <div class="stat"><span>הזמנות הדפסה לטיפול</span><b class="hot">${d.print_open}</b></div></div>
+        <h2>רכישות אחרונות</h2>` + table(["תאריך", "לקוח", "סוג", "פרטים", "סכום"], d.recent.map((o) =>
+        `<tr><td>${date(o.created)}</td><td>${esc(o.name)}</td><td>${orderName[o.kind]}</td><td>${esc(what(o))}</td><td>${nis(o.amount)}</td></tr>`));
+    },
+
+    async products() {
+      const ps = await api("/admin/products");
+      $("#product-table").innerHTML = table(["שם", "סוג", "כיתות", "עמודים", "דיגיטלי ₪", "מודפס ₪", "במנוי", "מפורסם", "קובץ חדש"], ps.map((p) =>
+        `<tr data-id="${p.id}"><td><a href="viewer.html?id=${p.id}">${esc(p.title)} ${esc(p.subtitle)}</a></td><td>${kindName[p.kind] || p.kind}</td><td>${esc(p.grades)}</td><td>${p.pages}</td>
+        <td><input class="mini" data-f="price" type="number" min="0" value="${p.price}"></td>
+        <td><input class="mini" data-f="print_price" type="number" min="0" value="${p.print_price ?? ""}" placeholder="אין"></td>
+        <td><input type="checkbox" data-f="in_sub" ${p.in_sub ? "checked" : ""}></td>
+        <td><input type="checkbox" data-f="published" ${p.published ? "checked" : ""}></td>
+        <td><input type="file" class="mini-file" accept=".pdf,image/*"></td></tr>`));
+      $$("#product-table [data-f]").forEach((inp) => inp.addEventListener("change", async () => {
+        const id = inp.closest("tr").dataset.id, f = inp.dataset.f;
+        const v = inp.type === "checkbox" ? (inp.checked ? 1 : 0) : inp.value === "" ? null : +inp.value;
+        await api("/admin/products/" + id, { method: "PATCH", json: { [f]: v } });
+        inp.classList.add("saved");
+        setTimeout(() => inp.classList.remove("saved"), 800);
+      }));
+      $$("#product-table .mini-file").forEach((inp) => inp.addEventListener("change", async () => {
+        const fd = new FormData();
+        fd.append("file", inp.files[0]);
+        await api(`/admin/products/${inp.closest("tr").dataset.id}/file`, { method: "POST", body: fd });
+        tabs.products();
+      }));
+    },
+
+    async print() {
+      const os = await api("/admin/orders?kind=print");
+      $("#print").innerHTML = `<p class="muted">הזמנות ששולמו. שולחים ידנית מול הספק ומסמנים "נשלח".</p>` +
+        table(["תאריך", "חוברת", "כמות", "שם", "טלפון", "כתובת", "סכום", "סטטוס"], os.map((o) => {
+          const s = o.payload.shipping;
+          return `<tr><td>${date(o.created)}</td><td>${esc(o.payload.title)}</td><td>${o.payload.qty}</td><td>${esc(s.name)}</td>
+          <td dir="ltr">${esc(s.phone)}</td><td>${esc(s.address)}, ${esc(s.city)}</td><td>${nis(o.amount)}</td>
+          <td class="act">${o.status === "shipped" ? '<span class="st pub">נשלח</span>' : `<button class="ok" data-ship="${o.id}">סימון כנשלח</button>`}</td></tr>`;
+        }));
+      $$("[data-ship]").forEach((b) => b.addEventListener("click", async () => {
+        await api("/admin/orders/" + b.dataset.ship, { method: "PATCH", json: { status: "shipped" } });
+        tabs.print();
+      }));
+    },
+
+    async users() {
+      const us = await api("/admin/users");
+      $("#users").innerHTML = `<input class="search" id="user-search" placeholder="חיפוש לפי שם, דוא״ל או מוסד…">` +
+        table(["שם", "דוא״ל", "תפקיד", "מוסד", "נרשם", ""], us.map((u) =>
+          `<tr><td>${esc(u.name)}</td><td dir="ltr">${esc(u.email)}</td><td>${roleName[u.role]}</td><td>${esc(u.school || "-")}</td><td>${date(u.created)}</td>
+          <td class="act">${u.role === "admin" ? "" : `<button data-user="${u.id}" data-active="${u.active ? 0 : 1}">${u.active ? "השהיה" : "הפעלה"}</button>`}</td></tr>`));
+      $("#user-search").addEventListener("input", (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        $$("#users tbody tr").forEach((r) => (r.hidden = q && !r.textContent.toLowerCase().includes(q)));
+      });
+      $$("[data-user]").forEach((b) => b.addEventListener("click", async () => {
+        await api("/admin/users/" + b.dataset.user, { method: "PATCH", json: { active: +b.dataset.active } });
+        tabs.users();
+      }));
+    },
+
+    async schools() {
+      const ss = await api("/admin/schools");
+      $("#schools").innerHTML = table(["מוסד", "קוד", "בשימוש", "מקומות", "תוקף עד"], ss.map((s) =>
+        `<tr data-id="${s.id}"><td>${esc(s.name)}</td><td><code>${esc(s.code)}</code></td><td>${s.used}</td>
+        <td><input class="mini" data-f="seats" type="number" min="0" value="${s.seats}"></td>
+        <td><input class="mini" data-f="expires" type="date" value="${s.expires}"></td></tr>`));
+      $$("#schools [data-f]").forEach((inp) => inp.addEventListener("change", async () => {
+        const f = inp.dataset.f;
+        await api("/admin/schools/" + inp.closest("tr").dataset.id, { method: "PATCH", json: { [f]: f === "seats" ? +inp.value : inp.value } });
+        inp.classList.add("saved");
+      }));
+    },
+
+    async videos() {
+      const [vs, st] = await Promise.all([api("/admin/videos"), api("/settings")]);
+      const sf = $("#settings-form");
+      sf.seat_price.value = st.seat_price;
+      sf.min_seats.value = st.min_seats;
+      $("#video-table").innerHTML = table(["שם", "YouTube", "דקות", ""], vs.map((v) =>
+        `<tr><td>${esc(v.title)}</td><td dir="ltr">${esc(v.youtube_id)}</td><td>${v.minutes}</td><td class="act"><button class="no" data-del="${v.id}">מחיקה</button></td></tr>`));
+      $$("[data-del]").forEach((b) => b.addEventListener("click", async () => {
+        if (!confirm("למחוק את הסרטון?")) return;
+        await api("/admin/videos/" + b.dataset.del, { method: "DELETE" });
+        tabs.videos();
+      }));
+    },
+  };
+
+  $("#add-product").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, fd = new FormData(f);
+    fd.set("in_sub", f.in_sub.checked); fd.set("published", f.published.checked);
+    say(f, "מעלה ומעבד את הקובץ…", true);
+    try {
+      await api("/admin/products", { method: "POST", body: fd });
+      f.reset(); say(f, "נוסף בהצלחה", true); tabs.products();
+    } catch (err) { say(f, err.message); }
+  });
+  $("#add-video").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await api("/admin/videos", { json: formData(e.target) });
+    e.target.reset(); tabs.videos();
+  });
+  $("#settings-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = formData(e.target);
+    await api("/admin/settings", { method: "PUT", json: { seat_price: +d.seat_price, min_seats: +d.min_seats } });
+    e.target.querySelector("button").textContent = "נשמר ✓";
+  });
+
+  $$(".tab").forEach((t) => t.addEventListener("click", () => {
+    $$(".tab").forEach((x) => x.classList.toggle("on", x === t));
+    $$(".tab-panel").forEach((p) => (p.hidden = p.id !== t.dataset.tab));
+    tabs[t.dataset.tab]();
+  }));
+  tabs.overview();
+});

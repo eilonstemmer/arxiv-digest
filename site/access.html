@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>מנוי ורכישה · חומרים מאירים</title>
+  <title>מנוי וחשבון · חומרים מאירים</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
+<body data-page="access">
   <!-- עריכה: הודעה עליונה -->
   <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למקום לשנה · גישה מיידית · <u>להצטרפות</u> ‹‹</a>
 
@@ -19,7 +19,7 @@
       <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#f6c453" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="10" y1="9" x2="14" y2="13"/><line x1="38" y1="9" x2="34" y2="13"/><line x1="3" y1="21" x2="9" y2="21"/><line x1="45" y1="21" x2="39" y2="21"/></g><path d="M14 27a10 10 0 0 1 20 0z" fill="#f6c453"/><path d="M3 30c7-3 15-3 21 2c6-5 14-5 21-2v13c-7-3-15-3-21 2c-6-5-14-5-21-2z" fill="currentColor"/><path d="M24 32v13" stroke="#2a3d57" stroke-width="2"/></svg>חומרים מאירים</a>
       <div class="utils">
         <a href="parasha.html"><span class="ui-ic">▷</span><span class="ui-tx">YouTube</span></a>
-        <a class="teacher-login" href="teachers.html#login"><span class="ui-ic">👤</span><span>כניסת מורים</span></a>
+        <a class="teacher-login" id="acct-link" href="access.html#account"><span class="ui-ic">👤</span><span id="acct-name">כניסה</span></a>
         <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="תפריט">☰</button>
       </div>
     </div>
@@ -41,83 +41,74 @@
     <section class="page-head peach">
       <div class="wrap">
         <!-- עריכה: כותרת ופתיח -->
-        <p class="kicker">מנוי ורכישה</p>
+        <p class="kicker">מנוי וחשבון</p>
         <h1>רוכשים, נכנסים, מקרינים</h1>
-        <p class="lead">אחרי רכישה או מנוי הגישה נפתחת מיד, ללא המתנה לאישור. אפשר לצפות ולהקרין בכיתה, בתוך האתר.</p>
+        <p class="lead">אחרי רכישה או מנוי הגישה נפתחת מיד, ללא המתנה לאישור.</p>
+      </div>
+    </section>
+
+    <section class="wrap block" id="account">
+      <div class="panel account-box" id="account-box" hidden></div>
+      <div class="two" id="auth-forms">
+        <form class="panel" id="login-form">
+          <h2>כניסה</h2>
+          <label>דוא״ל<input name="email" type="email" required autocomplete="email" dir="ltr"></label>
+          <label>סיסמה<input name="password" type="password" required autocomplete="current-password" dir="ltr"></label>
+          <button class="btn" type="submit">כניסה</button>
+          <p class="form-msg"></p>
+        </form>
+        <form class="panel" id="register-form">
+          <h2>הרשמה</h2>
+          <label>שם מלא<input name="name" required minlength="2" autocomplete="name"></label>
+          <label>דוא״ל<input name="email" type="email" required autocomplete="email" dir="ltr"></label>
+          <label>סיסמה (8 תווים לפחות)<input name="password" type="password" required minlength="8" autocomplete="new-password" dir="ltr"></label>
+          <label>קוד בית ספר <span class="muted">(אם קיבלתם מבית הספר)</span><input name="code" placeholder="MEIR-1234" dir="ltr"></label>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="role" value="student" checked> תלמיד</label>
+            <label><input type="radio" name="role" value="teacher"> מורה</label>
+          </div>
+          <button class="btn" type="submit">הרשמה</button>
+          <p class="form-msg"></p>
+        </form>
       </div>
     </section>
 
     <section class="wrap block" id="plans">
-      <div class="block-head"><h2>מסלולים</h2></div>
+      <div class="block-head"><h2>מנוי בית ספר / כיתה</h2></div>
       <div class="plans two-plans">
         <div class="plan">
           <h3>חוברת בודדת</h3>
-          <p class="price">מ־₪35 <small>לחוברת</small></p>
-          <ul><li>גישה לחוברת שנרכשה</li><li>צפייה והקרנה בכיתה</li><li>כניסה אישית</li></ul>
+          <p class="price">לפי חוברת</p>
+          <ul><li>גישה דיגיטלית לחוברת שנרכשה</li><li>צפייה והקרנה בכיתה</li><li>אפשר גם להזמין עותק מודפס</li></ul>
           <a class="btn ghost" href="students.html">לבחירת חוברת</a>
         </div>
         <div class="plan featured">
           <span class="badge-dot">מומלץ</span>
           <h3>מנוי בית ספר / כיתה</h3>
-          <p class="price">₪100 <small>למקום / לשנה</small></p>
-          <ul><li>כל החוברות, הסרטונים והתוספות</li><li>אזור מורים לצוות</li><li>הקרנה בכיתה</li><li>מינימום 3 מקומות</li></ul>
-          <a class="btn" href="#signup">להצטרפות</a>
+          <p class="price"><span data-seat-price>₪100</span> <small>למקום / לשנה</small></p>
+          <ul><li>כל החוברות, הסרטונים והתוספות</li><li>אזור מורים לצוות</li><li>הקרנה בכיתה</li><li>מינימום <span data-min-seats>3</span> מקומות</li></ul>
         </div>
       </div>
 
-      <div class="calc">
+      <form class="calc" id="sub-form">
         <div>
-          <h3>מחשבון מנוי</h3>
-          <p class="muted small">תלמידים ומורים יחד · מינימום 3</p>
+          <h3>הצטרפות למנוי</h3>
+          <p class="muted small">תלמידים ומורים יחד · מינימום <span data-min-seats>3</span></p>
         </div>
-        <label>מספר מקומות<input type="number" id="seats" min="3" value="30"></label>
-        <div class="calc-out"><span>סה״כ לשנה</span><b id="seat-total">₪3,000</b><span class="muted small" id="seat-note">30 מקומות × ₪100</span></div>
-      </div>
-    </section>
-
-    <section class="wrap block two" id="signup">
-      <form class="panel" onsubmit="return mock(this, 'מעבר לתשלום… (הדגמה: שום דבר לא נגבה)')">
-        <h2>הרשמה ותשלום</h2>
-        <div class="seg" role="radiogroup">
-          <label><input type="radio" name="type" value="school" checked> מנוי בית ספר / כיתה</label>
-          <label><input type="radio" name="type" value="personal"> חוברת בודדת</label>
-        </div>
-        <label>שם מלא<input required autocomplete="name"></label>
-        <label>דוא״ל<input type="email" required autocomplete="email"></label>
-        <label class="org">שם המוסד<input></label>
-        <label class="seats-f">מספר מקומות<input type="number" min="3" value="30"></label>
-        <button class="btn" type="submit">המשך לתשלום</button>
-        <p class="muted small">מיד אחרי התשלום תקבלו קוד בית ספר לשליחה לתלמידים ולמורים.</p>
-      </form>
-
-      <form class="panel" onsubmit="return mock(this)">
-        <h2>כבר רשומים? כניסה</h2>
-        <label>קוד בית ספר או דוא״ל<input required></label>
-        <label>סיסמה<input type="password" required autocomplete="current-password"></label>
-        <button class="btn" type="submit">כניסה</button>
-        <p class="muted small">אתר הדגמה · אין עדיין התחברות אמיתית.</p>
+        <label>שם המוסד<input name="school_name" required maxlength="120"></label>
+        <label>מספר מקומות<input type="number" name="seats" id="seats" min="3" value="30" required></label>
+        <div class="calc-out"><span>סה״כ לשנה</span><b id="seat-total">₪3,000</b><button class="btn" type="submit">להצטרפות ותשלום</button></div>
+        <p class="form-msg"></p>
       </form>
     </section>
 
     <section class="wrap block">
       <div class="block-head"><h2>איך זה עובד</h2></div>
-      <!-- עריכה: תהליך המנוי -->
       <ol class="steps">
-        <li><b>בוחרים ומשלמים</b><span>בוחרים מספר מקומות (מינימום 3) ומשלמים באתר.</span></li>
-        <li><b>מקבלים קוד מיד</b><span>קוד בית ספר נשלח אוטומטית, בלי המתנה לאישור.</span></li>
-        <li><b>נכנסים ומקרינים</b><span>תלמידים ומורים נכנסים עם הקוד, עד מספר המקומות שנרכשו.</span></li>
+        <li><b>בוחרים ומשלמים</b><span>בוחרים מספר מקומות ומשלמים באתר.</span></li>
+        <li><b>מקבלים קוד מיד</b><span>קוד בית ספר מופיע בחשבון מיד אחרי התשלום.</span></li>
+        <li><b>נכנסים ומקרינים</b><span>תלמידים ומורים נרשמים עם הקוד, עד מספר המקומות שנרכשו.</span></li>
       </ol>
-      <div class="seats-mock">
-        <div class="seats-head"><strong>בית ספר לדוגמה · מנוי שנתי</strong><span>118 מתוך 128 מקומות בשימוש</span></div>
-        <div class="meter"><span style="width:92%"></span></div>
-        <div class="seat-rows">
-          <div><span>כיתה ג׳1</span><span>30 מתוך 30 · מלא</span></div>
-          <div><span>כיתה ג׳2</span><span>28 מתוך 30</span></div>
-          <div><span>כיתה ד׳1</span><span>52 מתוך 60</span></div>
-          <div><span>צוות מורים</span><span>8 מתוך 8 · מלא</span></div>
-        </div>
-        <p class="muted small">כשכל המקומות תפוסים, כניסה נוספת נחסמת עד שמוסיפים מקומות. קוד בית ספר: <code>MEIR-1234</code></p>
-      </div>
     </section>
   </main>
 

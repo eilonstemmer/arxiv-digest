@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+import importlib
+
+import pymupdf
+import pytest
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture()
+def mod(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ADMIN_EMAIL", "admin@example.com")
+    monkeypatch.setenv("ADMIN_PASSWORD", "admin-pass-123")
+    import app.main
+    return importlib.reload(app.main)
+
+
+def client(mod):
+    c = TestClient(mod.app)
+    c.__enter__()  # run startup
+    return c
+
+
+def reg(c, email, code=None, role="student"):
+    r = c.post("/api/register", json={"email": email, "name": "בודק", "password": "password1",
+                                      "code": code, "role": role})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def pay(c, body):
+    r = c.post("/api/checkout", json=body)
+    assert r.status_code == 200, r.text
+    oid = r.json()["order_id"]
+    assert c.post(f"/api/pay/fake/{oid}").status_code == 200
+    return r.json()
+
+
+def test_seed_and_public_catalogue(mod):
+    c = client(mod)
+    ps = c.get("/api/products?kind=booklet").json()
+    assert len(ps) == 8 and not any(p["access"] for p in ps)
+    assert c.get(f"/api/cover/{ps[0]['id']}").status_code == 200
+    assert c.get(f"/api/view/{ps[0]['id']}/1").status_code == 401  # not logged in
+    assert c.get("/api/videos").json()["videos"][0]["youtube_id"] is None
+
+
+def test_buy_single_booklet_gives_access_to_that_one_only(mod):
+    c = client(mod)
+    reg(c, "a@example.com")
+    ps = c.get("/api/products?kind=booklet").json()
+    assert c.get(f"/api/view/{ps[0]['id']}/1").status_code == 403
+    pay(c, {"kind": "digital", "product_id": ps[0]["id"]})
+    r = c.get(f"/api/view/{ps[0]['id']}/1")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert "no-store" in r.headers["cache-control"]
+    assert c.get(f"/api/view/{ps[1]['id']}/1").status_code == 403
+    assert c.post("/api/checkout", json={"kind": "digital", "product_id": ps[0]["id"]}).status_code == 400
+
+
+def test_subscription_seats_cap_and_teacher_area(mod):
+    c = client(mod)
+    reg(c, "coord@example.com")
+    assert c.post("/api/checkout", json={"kind": "subscription", "seats": 2, "school_name": "x"}).status_code == 400
+    out = pay(c, {"kind": "subscription", "seats": 3, "school_name": "בית ספר"})
+    assert out["amount"] == 300
+    me = c.get("/api/me").json()
+    assert me["user"]["role"] == "coordinator" and me["school"]["seats"] == 3 and me["school"]["used"] == 1
+    code = me["school"]["code"]
+    teacher_items = c.get("/api/products?kind=teacher").json()
+    assert all(p["access"] for p in teacher_items)
+
+    s = TestClient(mod.app)
+    reg(s, "s1@example.com", code)
+    assert all(p["access"] for p in s.get("/api/products?kind=booklet").json())
+    assert not any(p["access"] for p in s.get("/api/products?kind=teacher").json())  # students: no teacher area
+    assert s.get("/api/videos").json()["access"]
+    t = TestClient(mod.app)
+    reg(t, "t1@example.com", code, role="teacher")
+    assert all(p["access"] for p in t.get("/api/products?kind=teacher").json())
+    full = TestClient(mod.app).post("/api/register", json={"email": "s2@example.com", "name": "xx",
+                                                          "password": "password1", "code": code})
+    assert full.status_code == 400  # 3 of 3 seats used
+
+    pay(c, {"kind": "seats", "seats": 2})
+    assert c.get("/api/me").json()["school"]["seats"] == 5
+    reg(TestClient(mod.app), "s2@example.com", code)
+
+
+def test_one_session_per_account(mod):
+    c1 = client(mod)
+    reg(c1, "a@example.com")
+    c2 = TestClient(mod.app)
+    assert c2.post("/api/login", json={"email": "a@example.com", "password": "password1"}).status_code == 200
+    assert c1.get("/api/me").json()["user"] is None
+    assert c2.get("/api/me").json()["user"]["email"] == "a@example.com"
+
+
+def test_print_order_and_admin(mod):
+    c = client(mod)
+    reg(c, "buyer@example.com")
+    pid = c.get("/api/products").json()[0]["id"]
+    ship = {"name": "ישראל ישראלי", "phone": "0500000000", "address": "הרצל 1", "city": "ירושלים"}
+    assert pay(c, {"kind": "print", "product_id": pid, "qty": 2, "shipping": ship})["amount"] == 120
+    assert c.get("/api/admin/orders").status_code == 403
+
+    a = TestClient(mod.app)
+    assert a.post("/api/login", json={"email": "admin@example.com", "password": "admin-pass-123"}).status_code == 200
+    orders = a.get("/api/admin/orders?kind=print").json()
+    assert len(orders) == 1 and orders[0]["payload"]["shipping"]["city"] == "ירושלים"
+    a.patch(f"/api/admin/orders/{orders[0]['id']}", json={"status": "shipped"})
+    assert a.get("/api/admin/overview").json()["print_open"] == 0
+
+    doc = pymupdf.open()
+    for i in range(2):
+        doc.new_page().insert_text((72, 72), f"page {i + 1}")
+    r = a.post("/api/admin/products", data={"title": "Test", "price": "30", "print_price": "",
+                                            "published": "true"},
+               files={"file": ("t.pdf", doc.tobytes(), "application/pdf")})
+    assert r.status_code == 200
+    new = a.get(f"/api/products/{r.json()['id']}").json()
+    assert new["pages"] == 2 and new["print_price"] is None and new["access"]
+    a.put("/api/admin/settings", json={"seat_price": 120})
+    assert c.get("/api/settings").json()["seat_price"] == 120
+
+
+def test_signup_cannot_become_admin(mod):
+    c = client(mod)
+    r = c.post("/api/register", json={"email": "admin@example.com", "name": "xx", "password": "password1"})
+    assert r.status_code == 409  # admin already exists from env
+    reg(c, "x@example.com")
+    assert c.get("/api/admin/users").status_code == 403

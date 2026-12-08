@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ניהול · חומרים מאירים</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="admin">
+  <!-- עריכה: הודעה עליונה -->
+  <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למקום לשנה · גישה מיידית · <u>להצטרפות</u> ‹‹</a>
+
+  <header class="topbar">
+    <div class="wrap bar">
+      <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#f6c453" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="10" y1="9" x2="14" y2="13"/><line x1="38" y1="9" x2="34" y2="13"/><line x1="3" y1="21" x2="9" y2="21"/><line x1="45" y1="21" x2="39" y2="21"/></g><path d="M14 27a10 10 0 0 1 20 0z" fill="#f6c453"/><path d="M3 30c7-3 15-3 21 2c6-5 14-5 21-2v13c-7-3-15-3-21 2c-6-5-14-5-21-2z" fill="currentColor"/><path d="M24 32v13" stroke="#2a3d57" stroke-width="2"/></svg>חומרים מאירים</a>
+      <div class="utils">
+        <a href="parasha.html"><span class="ui-ic">▷</span><span class="ui-tx">YouTube</span></a>
+        <a class="teacher-login" id="acct-link" href="access.html#account"><span class="ui-ic">👤</span><span id="acct-name">כניסה</span></a>
+        <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="תפריט">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <nav id="nav" class="mainnav">
+    <div class="wrap navrow">
+        <a href="students.html"><small>חומרים</small>לתלמידים</a>
+        <a href="parasha.html"><small>פרשת</small>השבוע</a>
+        <a href="teachers.html"><small>אזור</small>מורים</a>
+        <a href="extras.html"><small>תוספות</small>ומשחקים</a>
+        <a href="print.html"><small>חוברות</small>מודפסות</a>
+        <a href="access.html"><small>מנוי</small>לבתי ספר</a>
+      <a class="search-btn" href="students.html" aria-label="חיפוש">⌕</a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="admin-head">
+      <div class="wrap">
+        <p class="kicker">אזור ניהול</p>
+        <h1>שלום מאיר</h1>
+      </div>
+    </section>
+
+    <section class="wrap block admin" id="admin">
+      <form class="panel narrow" id="admin-login" hidden>
+        <h2>כניסת מנהל</h2>
+        <label>דוא״ל<input name="email" type="email" required dir="ltr"></label>
+        <label>סיסמה<input name="password" type="password" required dir="ltr"></label>
+        <button class="btn" type="submit">כניסה</button>
+        <p class="form-msg"></p>
+      </form>
+      <div id="admin-app" hidden>
+        <div class="tabs" role="tablist">
+          <button class="tab on" data-tab="overview">סקירה</button>
+          <button class="tab" data-tab="products">מוצרים ומחירים</button>
+          <button class="tab" data-tab="print">הזמנות הדפסה</button>
+          <button class="tab" data-tab="users">משתמשים</button>
+          <button class="tab" data-tab="schools">בתי ספר</button>
+          <button class="tab" data-tab="videos">סרטונים והגדרות</button>
+        </div>
+
+        <div class="tab-panel" id="overview"></div>
+
+        <div class="tab-panel" id="products" hidden>
+          <form class="panel" id="add-product">
+            <h2>הוספת חוברת או דף עבודה</h2>
+            <div class="form-grid">
+              <label>שם<input name="title" required placeholder="למשל: חנוכה"></label>
+              <label>שורה שנייה<input name="subtitle" placeholder="למשל: אור ושמחה"></label>
+              <label>סוג<select name="kind"><option value="booklet">חוברת לתלמידים</option><option value="teacher">חומר למורה</option><option value="extra">תוספת</option></select></label>
+              <label>כיתות<input name="grades" placeholder="ב׳–ד׳"></label>
+              <label>מחיר דיגיטלי (₪)<input name="price" type="number" min="0" value="45" required></label>
+              <label>מחיר מודפס (₪, ריק = אין)<input name="print_price" type="number" min="0"></label>
+              <label>צבע<select name="color"><option value="c1">צהוב</option><option value="c2">סגול</option><option value="c3">ורוד</option><option value="c4">ירוק</option><option value="c5">תכלת</option><option value="c6">כתום</option></select></label>
+              <label>קובץ (PDF או תמונה)<input name="file" type="file" accept=".pdf,image/*" required></label>
+            </div>
+            <label class="check"><input type="checkbox" name="in_sub" checked> כלול במנוי בתי ספר</label>
+            <label class="check"><input type="checkbox" name="published" checked> לפרסם מיד</label>
+            <button class="btn" type="submit">הוספה</button>
+            <p class="form-msg"></p>
+            <p class="muted small">הקובץ נשמר כעמודי תמונה מוגנים ומוצג רק בתוך האתר, לעולם לא כקישור להורדה.</p>
+          </form>
+          <div id="product-table"></div>
+        </div>
+
+        <div class="tab-panel" id="print" hidden></div>
+        <div class="tab-panel" id="users" hidden></div>
+        <div class="tab-panel" id="schools" hidden></div>
+
+        <div class="tab-panel" id="videos" hidden>
+          <form class="settings" id="settings-form">
+            <label>מחיר למקום לשנה (₪)<input name="seat_price" type="number" min="1"></label>
+            <label>מינימום מקומות<input name="min_seats" type="number" min="1"></label>
+            <button class="btn" type="submit">שמירה</button>
+          </form>
+          <form class="panel" id="add-video">
+            <h2>הוספת סרטון פרשה</h2>
+            <div class="form-grid">
+              <label>שם<input name="title" required placeholder="פרשת וישלח: ..."></label>
+              <label>קישור YouTube (לא רשום)<input name="youtube_id" required dir="ltr" placeholder="https://youtu.be/..."></label>
+              <label>דקות<input name="minutes" type="number" min="0"></label>
+            </div>
+            <button class="btn" type="submit">הוספה</button>
+          </form>
+          <div id="video-table"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap foot">
+      <div>
+        <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#f6c453" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="10" y1="9" x2="14" y2="13"/><line x1="38" y1="9" x2="34" y2="13"/><line x1="3" y1="21" x2="9" y2="21"/><line x1="45" y1="21" x2="39" y2="21"/></g><path d="M14 27a10 10 0 0 1 20 0z" fill="#f6c453"/><path d="M3 30c7-3 15-3 21 2c6-5 14-5 21-2v13c-7-3-15-3-21 2c-6-5-14-5-21-2z" fill="currentColor"/><path d="M24 32v13" stroke="#2a3d57" stroke-width="2"/></svg>חומרים מאירים</a>
+        <p>חומרי לימוד מאוירים מאת מאיר.</p>
+      </div>
+      <div class="foot-links">
+        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="print.html">חוברות מודפסות</a><a href="admin.html">ניהול</a>
+      </div>
+    </div>
+    <div class="wrap fine">© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש מורשה בלבד · אתר הדגמה, תוכן לדוגמה</div>
+  </footer>
+  <script src="assets/main.js"></script>
+  <script src="assets/admin.js"></script>
+</body>
+</html>

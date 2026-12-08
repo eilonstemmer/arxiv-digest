@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>אזור מורים · חומרים מאירים</title>
+  <title>תוספות · חומרים מאירים</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
+<body data-page="extras">
   <!-- עריכה: הודעה עליונה -->
   <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למקום לשנה · גישה מיידית · <u>להצטרפות</u> ‹‹</a>
 
@@ -19,7 +19,7 @@
       <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#f6c453" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="10" y1="9" x2="14" y2="13"/><line x1="38" y1="9" x2="34" y2="13"/><line x1="3" y1="21" x2="9" y2="21"/><line x1="45" y1="21" x2="39" y2="21"/></g><path d="M14 27a10 10 0 0 1 20 0z" fill="#f6c453"/><path d="M3 30c7-3 15-3 21 2c6-5 14-5 21-2v13c-7-3-15-3-21 2c-6-5-14-5-21-2z" fill="currentColor"/><path d="M24 32v13" stroke="#2a3d57" stroke-width="2"/></svg>חומרים מאירים</a>
       <div class="utils">
         <a href="parasha.html"><span class="ui-ic">▷</span><span class="ui-tx">YouTube</span></a>
-        <a class="teacher-login" href="teachers.html#login"><span class="ui-ic">👤</span><span>כניסת מורים</span></a>
+        <a class="teacher-login" id="acct-link" href="access.html#account"><span class="ui-ic">👤</span><span id="acct-name">כניסה</span></a>
         <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="תפריט">☰</button>
       </div>
     </div>
@@ -29,8 +29,8 @@
     <div class="wrap navrow">
         <a href="students.html"><small>חומרים</small>לתלמידים</a>
         <a href="parasha.html"><small>פרשת</small>השבוע</a>
-        <a href="teachers.html" aria-current="page"><small>אזור</small>מורים</a>
-        <a href="extras.html"><small>תוספות</small>ומשחקים</a>
+        <a href="teachers.html"><small>אזור</small>מורים</a>
+        <a href="extras.html" aria-current="page"><small>תוספות</small>ומשחקים</a>
         <a href="print.html"><small>חוברות</small>מודפסות</a>
         <a href="access.html"><small>מנוי</small>לבתי ספר</a>
       <a class="search-btn" href="students.html" aria-label="חיפוש">⌕</a>
@@ -38,35 +38,17 @@
   </nav>
 
   <main>
-    <section class="page-head navy">
+    <section class="page-head mint">
       <div class="wrap">
         <!-- עריכה: כותרת ופתיח -->
-        <p class="kicker">אזור מורים</p>
-        <h1>חומרי עבודה למורה</h1>
-        <p class="lead">אזור המורים פתוח דרך מנוי בית הספר. כל מורה נכנס עם קוד בית הספר ותופס מקום אחד מתוך המנוי.</p>
+        <p class="kicker">תוספות ומשחקים</p>
+        <h1>עוד קצת אור</h1>
+        <p class="lead">כרטיסיות, דפי צביעה ותוספות קטנות שמשלימות את החוברות.</p>
       </div>
     </section>
 
-    <section class="wrap block two">
-      <form class="panel" id="login" onsubmit="return mock(this)">
-        <h2>כניסת מורים</h2>
-        <label>קוד בית ספר<input required placeholder="MEIR-1234" dir="ltr"></label>
-        <label>דוא״ל<input type="email" required autocomplete="email"></label>
-        <label>סיסמה<input type="password" required autocomplete="current-password"></label>
-        <button class="btn" type="submit">כניסה</button>
-        <p class="muted small">אין לבית הספר מנוי? <a href="access.html">להצטרפות</a> · אתר הדגמה, אין התחברות אמיתית.</p>
-      </form>
-      <div>
-        <!-- עריכה: חומרי המורים -->
-        <ul class="list locked-list">
-          <li><span>🔒 מערכי שיעור לכל חוברת (8)</span><span class="muted">PDF לצפייה</span></li>
-          <li><span>🔒 מדריך למורה ודף תשובות</span><span class="muted">לצפייה</span></li>
-          <li><span>🔒 מצגות להקרנה בכיתה</span><span class="muted">הקרנה</span></li>
-          <li><span>🔒 הפעלות ומשחקים קבוצתיים</span><span class="muted">לצפייה</span></li>
-          <li><span>🔒 מבחנים ודפי הערכה</span><span class="muted">לצפייה</span></li>
-          <li><span>🔒 ניהול התלמידים בכיתה</span><span class="muted">לרכזים</span></li>
-        </ul>
-      </div>
+    <section class="wrap block">
+      <div class="grid" data-grid="extra"><p class="muted">טוען…</p></div>
     </section>
   </main>
 

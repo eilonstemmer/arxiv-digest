@@ -15,6 +15,7 @@
   --wrap: 1180px;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; font-family: "Heebo", system-ui, sans-serif; font-size: 17px; line-height: 1.65; color: var(--ink); background: var(--bg); }
 h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; color: var(--navy); }
 h1 { font-size: clamp(2rem, 5.5vw, 3.4rem); font-weight: 800; }
@@ -270,3 +271,37 @@ code { background: var(--bg); padding: 2px 8px; border-radius: 6px; direction: l
 .viewer:fullscreen .viewer-page { flex: 1; max-height: none; width: auto; aspect-ratio: 3 / 4; height: calc(100vh - 160px); }
 .settings { display: flex; flex-wrap: wrap; gap: 16px; background: var(--gold); border-radius: var(--radius); padding: 18px 22px; margin-bottom: 22px; }
 .settings label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; font-size: .92rem; }
+
+/* backend-driven UI */
+.cover-img { width: 78%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 4px 10px 10px 4px; box-shadow: 0 18px 22px -14px rgba(31,42,58,.45); margin-bottom: 10px; -webkit-user-drag: none; }
+.buy { width: 100%; display: grid; gap: 8px; margin-top: 6px; }
+.buy-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: .9rem; text-align: right; }
+.buy-row .btn { padding: 6px 14px; font-size: .88rem; white-space: nowrap; min-width: 0; margin: 0; }
+.product .btn { min-width: 0; }
+.form-msg { margin: 0; font-weight: 500; min-height: 1em; }
+.form-msg.err, .err { color: #c0392b; }
+.form-msg.ok { color: #15803d; }
+.linkish { font: inherit; background: none; border: 0; padding: 0; color: var(--navy); cursor: pointer; text-align: right; }
+.linkish:hover { color: var(--coral); }
+.mini { width: 90px; padding: 4px 8px; }
+.mini.saved { outline: 2px solid #22c55e; }
+.mini-file { font-size: .75rem; max-width: 180px; }
+.demo-pay { background: var(--gold); border-radius: 12px; padding: 10px 14px; font-size: .9rem; }
+.account-box h2 { margin-bottom: .2em; }
+.inline { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 12px; }
+.inline label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.total { font-size: 1.1rem; margin: 0; }
+.calc .form-msg { grid-column: 1 / -1; }
+.calc-out .btn { margin-top: 8px; }
+.calc label input { width: 100%; }
+
+/* protected viewer */
+.viewer, .viewer * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.viewer-page { position: relative; background: #fff; }
+#v-canvas { display: block; margin: auto; pointer-events: none; }
+.shield { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; text-align: center; background: var(--navy); color: #fff; font-size: 1.2rem; cursor: pointer; }
+.viewer .locked { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; }
+.viewer .locked .btn { justify-self: center; }
+.viewer:fullscreen .viewer-page { height: calc(100vh - 140px); width: 100%; aspect-ratio: auto; margin: 0; }
+@media print { body * { display: none !important; } body::before { content: "הדפסה אינה זמינה. לעותק מודפס: חומרים מאירים › חוברות מודפסות"; display: block; padding: 40px; font: 20px sans-serif; } }
+.viewer-page { width: min(94%, 720px); max-height: 80vh; }

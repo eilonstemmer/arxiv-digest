@@ -1,0 +1,6 @@
+fastapi==0.165.2
+uvicorn[standard]
+python-multipart
+email-validator
+pymupdf
+pillow

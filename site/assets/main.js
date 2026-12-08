@@ -1,0 +1,219 @@
+// Shared front-end logic. Talks to the backend under /api.
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const nis = (n) => "₪" + Number(n).toLocaleString("en-US");
+
+async function api(path, opts = {}) {
+  const init = { credentials: "same-origin", ...opts };
+  if (opts.json !== undefined) {
+    init.method = init.method || "POST";
+    init.headers = { "Content-Type": "application/json" };
+    init.body = JSON.stringify(opts.json);
+  }
+  const r = await fetch("/api" + path, init);
+  const data = r.headers.get("content-type")?.includes("json") ? await r.json() : null;
+  if (!r.ok) {
+    const d = data?.detail;
+    throw new Error(typeof d === "string" ? d : Array.isArray(d) ? "נא לבדוק את הפרטים בטופס" : "שגיאה, נסו שוב");
+  }
+  return data;
+}
+
+function formData(form) {
+  return Object.fromEntries(new FormData(form).entries());
+}
+
+function say(form, msg, ok = false) {
+  const el = $(".form-msg", form);
+  if (el) { el.textContent = msg; el.className = "form-msg " + (ok ? "ok" : "err"); }
+}
+
+let ME = { user: null };
+const loggedIn = () => !!ME.user;
+const goLogin = () => (location.href = "access.html?next=" + encodeURIComponent(location.pathname.slice(1) + location.search) + "#account");
+
+async function checkout(body) {
+  if (!loggedIn()) return goLogin();
+  const r = await api("/checkout", { json: body });
+  location.href = r.redirect;
+}
+
+// ---------- header ----------
+const menuBtn = $(".menu-btn"), nav = $("#nav");
+menuBtn?.addEventListener("click", () => menuBtn.setAttribute("aria-expanded", nav.classList.toggle("open")));
+
+async function loadMe() {
+  try { ME = await api("/me"); } catch { ME = { user: null }; }
+  if (ME.user) $("#acct-name").textContent = ME.user.name.split(" ")[0];
+  return ME;
+}
+
+async function loadSettings() {
+  const s = await api("/settings");
+  $$("[data-seat-price]").forEach((e) => (e.textContent = nis(s.seat_price)));
+  $$("[data-min-seats]").forEach((e) => (e.textContent = s.min_seats));
+  return s;
+}
+
+// ---------- product cards ----------
+function coverHtml(p) {
+  return p.pages
+    ? `<img class="cover-img" src="/api/cover/${p.id}" alt="" loading="lazy" draggable="false">`
+    : `<div class="cover ${esc(p.color)}"><span class="cv-brand">☀ חומרים מאירים</span><span class="cv-label"><b>${esc(p.title)}</b><small>${esc(p.subtitle)}</small></span></div>`;
+}
+
+function card(p) {
+  const digital = p.access
+    ? `<div class="buy-row"><span>דיגיטלי · <b>יש לך גישה</b></span><a class="btn" href="viewer.html?id=${p.id}">לצפייה</a></div>`
+    : p.price > 0
+      ? `<div class="buy-row"><span>דיגיטלי <b>${nis(p.price)}</b></span><button class="btn" data-buy="${p.id}">קבלת גישה</button></div>`
+      : `<div class="buy-row"><span>כלול במנוי בית ספר</span><a class="btn ghost" href="access.html#plans">למנוי</a></div>`;
+  const printed = p.print_price != null
+    ? `<div class="buy-row"><span>מודפס <b>${nis(p.print_price)}</b></span><a class="btn ghost" href="print.html?product=${p.id}">הזמנת הדפסה</a></div>`
+    : "";
+  return `<article class="product">
+    ${p.badge ? `<span class="badge-dot">${esc(p.badge)}</span>` : ""}
+    ${coverHtml(p)}
+    <h3>${esc(p.title)} ${esc(p.subtitle)}</h3>
+    <p class="meta">${p.grades ? "כיתות " + esc(p.grades) + " · " : ""}${p.pages} עמודים${p.in_sub && !p.access ? " · כלול במנוי" : ""}</p>
+    <div class="buy">${digital}${printed}</div>
+  </article>`;
+}
+
+async function fillGrids() {
+  for (const g of $$("[data-grid]")) {
+    let items = await api("/products?kind=" + g.dataset.grid);
+    if (g.dataset.limit) items = items.slice(0, +g.dataset.limit);
+    g.innerHTML = items.length ? items.map(card).join("") : '<p class="muted">אין עדיין פריטים.</p>';
+  }
+  $$("[data-buy]").forEach((b) => b.addEventListener("click", async () => {
+    b.disabled = true;
+    try { await checkout({ kind: "digital", product_id: +b.dataset.buy }); }
+    catch (e) { alert(e.message); b.disabled = false; }
+  }));
+}
+
+// ---------- pages ----------
+const pages = {
+  async teachers() {
+    const ok = ME.user && ["teacher", "coordinator", "admin"].includes(ME.user.role);
+    $("#teacher-note").hidden = !!ok;
+  },
+
+  async parasha() {
+    const { access, videos } = await api("/videos");
+    const list = $("#video-list");
+    list.innerHTML = videos.map((v) => `<li><button class="linkish" data-v="${v.id}">▶ ${esc(v.title)}</button><span class="muted">${v.minutes ? v.minutes + " דק׳" : ""}</span></li>`).join("") || "<li>אין עדיין סרטונים.</li>";
+    const play = (v) => {
+      $("#video").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.youtube_id)}?rel=0&modestbranding=1" title="${esc(v.title)}" allow="fullscreen; encrypted-media" allowfullscreen></iframe>`;
+    };
+    if (!access) {
+      $("#video-msg").innerHTML = 'הסרטונים כלולים במנוי בית ספר.<br><a class="btn" href="access.html">להצטרפות או כניסה</a>';
+    } else if (videos[0]) play(videos[0]);
+    $$("[data-v]").forEach((b) => b.addEventListener("click", () => {
+      const v = videos.find((x) => x.id === +b.dataset.v);
+      access ? play(v) : $("#video").scrollIntoView({ behavior: "smooth" });
+    }));
+  },
+
+  async access() {
+    const box = $("#account-box"), forms = $("#auth-forms");
+    const next = new URLSearchParams(location.search).get("next");
+    const done = async () => { if (next) location.href = next; else { await loadMe(); render(); } };
+    function render() {
+      box.hidden = !loggedIn();
+      forms.hidden = loggedIn();
+      $("#sub-form").hidden = !!ME.school;
+      if (!loggedIn()) return;
+      const u = ME.user, s = ME.school;
+      const roles = { admin: "מנהל", coordinator: "רכז מנוי", teacher: "מורה", student: "תלמיד", member: "חשבון אישי" };
+      box.innerHTML = `<h2>שלום ${esc(u.name)}</h2>
+        <p>${esc(u.email)} · ${roles[u.role] || ""}</p>
+        ${s ? `<p>מנוי: <b>${esc(s.name)}</b> · בתוקף עד ${esc(s.expires)}${s.active ? "" : " · <b class='err'>פג תוקף</b>"}</p>` : ""}
+        ${s?.code ? `<div class="seats-mock"><div class="seats-head"><strong>קוד בית הספר: <code>${esc(s.code)}</code></strong><span>${s.used} מתוך ${s.seats} מקומות בשימוש</span></div>
+          <div class="meter"><span style="width:${Math.min(100, (s.used / s.seats) * 100)}%"></span></div>
+          <p class="muted small">שלחו את הקוד לתלמידים ולמורים. כשכל המקומות תפוסים, הרשמה נוספת נחסמת.</p>
+          <form id="seats-form" class="inline"><label>הוספת מקומות<input name="seats" type="number" min="1" value="5"></label><button class="btn">לתשלום</button><span class="form-msg"></span></form></div>` : ""}
+        <p class="actions">${u.role === "admin" ? '<a class="btn" href="admin.html">לאזור הניהול</a>' : ""}<button class="btn ghost" id="logout">יציאה</button></p>`;
+      $("#logout").onclick = async () => { await api("/logout", { method: "POST" }); location.reload(); };
+      $("#seats-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { await checkout({ kind: "seats", seats: +formData(e.target).seats }); } catch (err) { say(e.target, err.message); }
+      });
+    }
+    render();
+    $("#login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try { await api("/login", { json: formData(e.target) }); await done(); } catch (err) { say(e.target, err.message); }
+    });
+    $("#register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const d = formData(e.target);
+      if (!d.code) delete d.code;
+      try { await api("/register", { json: d }); await done(); } catch (err) { say(e.target, err.message); }
+    });
+    const s = await loadSettings();
+    const seats = $("#seats");
+    seats.min = s.min_seats;
+    const calc = () => ($("#seat-total").textContent = nis(Math.max(s.min_seats, +seats.value || 0) * s.seat_price));
+    seats.addEventListener("input", calc);
+    calc();
+    $("#sub-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const d = formData(e.target);
+      try { await checkout({ kind: "subscription", seats: +d.seats, school_name: d.school_name }); } catch (err) { say(e.target, err.message); }
+    });
+  },
+
+  async print() {
+    const all = (await api("/products")).filter((p) => p.print_price != null);
+    const sel = $("#print-product"), form = $("#print-form");
+    sel.innerHTML = all.map((p) => `<option value="${p.id}" data-price="${p.print_price}">${esc(p.title)} ${esc(p.subtitle)} · ${nis(p.print_price)}</option>`).join("");
+    const want = new URLSearchParams(location.search).get("product");
+    if (want) sel.value = want;
+    const total = () => ($("#print-total").textContent = nis((+sel.selectedOptions[0]?.dataset.price || 0) * (+form.qty.value || 0)));
+    form.addEventListener("input", total);
+    total();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const d = formData(form);
+      try {
+        await checkout({ kind: "print", product_id: +d.product_id, qty: +d.qty,
+          shipping: { name: d.name, phone: d.phone, address: d.address, city: d.city } });
+      } catch (err) { say(form, err.message); }
+    });
+  },
+
+  async pay() {
+    const box = $("#pay-box");
+    const id = new URLSearchParams(location.search).get("order");
+    if (!loggedIn()) return goLogin();
+    let o;
+    try { o = await api("/orders/" + id); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+    const what = { digital: "גישה דיגיטלית: " + (o.payload.title || ""), print: `עותק מודפס: ${o.payload.title} × ${o.payload.qty}`,
+      subscription: `מנוי שנתי: ${o.payload.school_name} · ${o.payload.seats} מקומות`, seats: `${o.payload.seats} מקומות נוספים` }[o.kind];
+    const after = () => {
+      if (o.kind === "digital") location.href = "viewer.html?id=" + o.payload.product_id;
+      else if (o.kind === "print") box.innerHTML = '<h2>תודה! ההזמנה התקבלה</h2><p>החוברות יישלחו אליכם תוך כ־10 ימי עסקים.</p><a class="btn" href="students.html">חזרה לחוברות</a>';
+      else location.href = "access.html#account";
+    };
+    if (o.status !== "pending") return after();
+    box.innerHTML = `<h2>תשלום</h2><p>${esc(what)}</p><p class="price">${nis(o.amount)}</p>
+      <div class="demo-pay">מצב הדגמה: עדיין לא חובר ספק סליקה, ולא ייגבה כסף.</div>
+      <button class="btn" id="pay-btn">אישור תשלום</button>`;
+    $("#pay-btn").onclick = async () => { await api("/pay/fake/" + id, { method: "POST" }); after(); };
+  },
+};
+
+// ---------- boot ----------
+(async () => {
+  await loadMe();
+  const name = document.body.dataset.page;
+  try {
+    if ($("[data-grid]")) await fillGrids();
+    if ($("[data-seat-price]") && name !== "access") await loadSettings();
+    await pages[name]?.();
+  } catch (e) { console.error(e); }
+  document.dispatchEvent(new Event("me-ready"));
+})();
