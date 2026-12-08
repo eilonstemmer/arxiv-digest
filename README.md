@@ -10,11 +10,10 @@ Plain HTML/CSS + a few lines of vanilla JS. No backend, no real login, no paymen
 index.html      Home
 students.html   Student materials (in-site viewer placeholder)
 parasha.html    Weekly parasha (video embed placeholder + list)
-teachers.html   Teacher login + locked teacher materials
+teachers.html   Teacher login (via school code only) + teacher materials
 extras.html     Extras list
-access.html     Plans (personal / class / per-seat school subscription), seat calculator, mock login + request
-print.html      Printed materials note
-contact.html    Contact form (mock)
+access.html     Plans: single booklet or school subscription (₪100/seat/year, min 3), calculator, signup, login
+print.html      Printed booklet order form (pay, then shipped manually)
 admin.html      Admin mock: requests, products + prices + upload, users, schools/seats
 assets/style.css
 assets/main.js
@@ -50,3 +49,12 @@ Note: Pages on a private repo needs a paid GitHub plan; otherwise make the repo 
    (products, prices, users, schools, seats) and protected file upload.
 5. **Optional payments** (e.g. Stripe, or an Israeli provider such as Grow/Meshulam).
 6. Real content, logo and illustrations from Meir.
+
+## Business rules (agreed)
+
+- Buying a booklet or subscribing gives in-site viewing and classroom projection (fullscreen).
+- School/class subscription: ₪100 per seat per year, minimum 3 seats.
+- No manual approval: access opens automatically after payment.
+- Teachers get access only through their school's subscription; logins are capped at the seats bought.
+- Printed booklets: customer fills details and pays; the order is fulfilled manually with the supplier.
+- All current content is demo content.

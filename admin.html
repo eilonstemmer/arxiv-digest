@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ניהול · חומרים מאירים</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet">
@@ -11,14 +12,13 @@
 </head>
 <body>
   <!-- עריכה: הודעה עליונה -->
-  <a class="announce" href="parasha.html">חדש: סרטוני פרשת השבוע לשנת תשפ״ז · <u>לצפייה</u> ‹‹</a>
+  <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למקום לשנה · גישה מיידית · <u>להצטרפות</u> ‹‹</a>
 
   <header class="topbar">
     <div class="wrap bar">
-      <a class="logo" href="index.html"><span class="spark" aria-hidden="true">✦</span>חומרים מאירים</a>
+      <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#f6c453" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="10" y1="9" x2="14" y2="13"/><line x1="38" y1="9" x2="34" y2="13"/><line x1="3" y1="21" x2="9" y2="21"/><line x1="45" y1="21" x2="39" y2="21"/></g><path d="M14 27a10 10 0 0 1 20 0z" fill="#f6c453"/><path d="M3 30c7-3 15-3 21 2c6-5 14-5 21-2v13c-7-3-15-3-21 2c-6-5-14-5-21-2z" fill="currentColor"/><path d="M24 32v13" stroke="#2a3d57" stroke-width="2"/></svg>חומרים מאירים</a>
       <div class="utils">
         <a href="parasha.html"><span class="ui-ic">▷</span><span class="ui-tx">YouTube</span></a>
-        <a href="contact.html"><span class="ui-ic">✉</span><span class="ui-tx">צור קשר</span></a>
         <a class="teacher-login" href="teachers.html#login"><span class="ui-ic">👤</span><span>כניסת מורים</span></a>
         <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="תפריט">☰</button>
       </div>
@@ -31,7 +31,7 @@
         <a href="parasha.html"><small>פרשת</small>השבוע</a>
         <a href="teachers.html"><small>אזור</small>מורים</a>
         <a href="extras.html"><small>תוספות</small>ומשחקים</a>
-        <a href="print.html"><small>חומרים</small>מודפסים</a>
+        <a href="print.html"><small>חוברות</small>מודפסות</a>
         <a href="access.html"><small>מנוי</small>לבתי ספר</a>
       <a class="search-btn" href="students.html" aria-label="חיפוש">⌕</a>
     </div>
@@ -40,9 +40,9 @@
   <main>
     <section class="admin-head">
       <div class="wrap">
-        <p class="kicker">אזור ניהול · למאיר בלבד</p>
+        <p class="kicker">אזור ניהול</p>
         <h1>שלום מאיר</h1>
-        <p class="lead">טיוטה: אין עדיין שמירה אמיתית. שינויים כאן נעלמים ברענון.</p>
+        <p class="lead">הדגמה: אין עדיין שמירה אמיתית. שינויים כאן נעלמים ברענון.</p>
       </div>
     </section>
 
@@ -50,51 +50,70 @@
       <div class="tabs" role="tablist">
         <button class="tab on" data-tab="overview">סקירה</button>
         <button class="tab" data-tab="products">מוצרים ומחירים</button>
+        <button class="tab" data-tab="print">הזמנות הדפסה</button>
         <button class="tab" data-tab="users">משתמשים</button>
         <button class="tab" data-tab="schools">בתי ספר ומקומות</button>
       </div>
 
       <div class="tab-panel" id="overview">
         <div class="stats">
-          <div class="stat"><span>משתמשים פעילים</span><b>342</b></div>
-          <div class="stat"><span>בקשות ממתינות</span><b class="hot">5</b></div>
+          <div class="stat"><span>הכנסות החודש</span><b>₪14,280</b></div>
+          <div class="stat"><span>מקומות פעילים</span><b>286</b></div>
           <div class="stat"><span>בתי ספר במנוי</span><b>4</b></div>
-          <div class="stat"><span>מקומות בשימוש</span><b>286 מתוך 360</b></div>
+          <div class="stat"><span>הזמנות הדפסה לטיפול</span><b class="hot">3</b></div>
         </div>
-        <h2>בקשות גישה ממתינות</h2>
+        <h2>רכישות אחרונות</h2>
         <table class="tbl">
-          <thead><tr><th>שם</th><th>סוג</th><th>מוסד</th><th>מקומות</th><th></th></tr></thead>
+          <thead><tr><th>תאריך</th><th>לקוח</th><th>מה נרכש</th><th>סכום</th><th>סטטוס</th></tr></thead>
           <tbody>
-            <tr><td>רחל לוי</td><td>מורה</td><td>בית ספר לדוגמה</td><td>1</td><td class="act"><button class="ok">אישור</button><button class="no">דחייה</button></td></tr>
-            <tr><td>דוד כהן</td><td>בית ספר</td><td>תלמוד תורה לדוגמה</td><td>120</td><td class="act"><button class="ok">אישור</button><button class="no">דחייה</button></td></tr>
-            <tr><td>משפחת אברהם</td><td>אישי</td><td>-</td><td>1</td><td class="act"><button class="ok">אישור</button><button class="no">דחייה</button></td></tr>
+            <tr><td>08/12</td><td>בית ספר לדוגמה</td><td>מנוי · 10 מקומות נוספים</td><td>₪1,000</td><td><span class="st pub">פעיל</span></td></tr>
+            <tr><td>07/12</td><td>רחל לוי</td><td>חוברת: חגי ישראל</td><td>₪55</td><td><span class="st pub">פעיל</span></td></tr>
+            <tr><td>06/12</td><td>תלמוד תורה לדוגמה</td><td>מנוי · 160 מקומות</td><td>₪16,000</td><td><span class="st pub">פעיל</span></td></tr>
+            <tr><td>05/12</td><td>משפחת אברהם</td><td>מודפס: אותיות ומילים × 2</td><td>₪90</td><td><span class="st draft">ממתין למשלוח</span></td></tr>
           </tbody>
         </table>
       </div>
 
       <div class="tab-panel" id="products" hidden>
+        <div class="settings">
+          <label>מחיר למקום לשנה (₪)<input type="number" value="100"></label>
+          <label>מינימום מקומות<input type="number" value="3"></label>
+        </div>
         <form class="panel" id="add-product">
           <h2>העלאת חוברת או דף עבודה</h2>
           <div class="form-grid">
             <label>שם<input name="title" required placeholder="למשל: חנוכה"></label>
             <label>סוג<select name="type"><option>חוברת</option><option>דף עבודה</option><option>סרטון</option><option>חומר למורה</option><option>תוספת</option></select></label>
             <label>כיתות<input name="grades" placeholder="ב׳–ד׳"></label>
-            <label>מחיר (₪)<input name="price" type="number" min="0" value="0"></label>
-            <label>מחיר בית ספר (₪ למקום)<input name="seat" type="number" min="0" value="0"></label>
+            <label>מחיר דיגיטלי (₪)<input name="price" type="number" min="0" value="45"></label>
+            <label>מחיר מודפס (₪, ריק = לא זמין)<input name="printp" type="number" min="0"></label>
             <label>קובץ (PDF או תמונות)<input name="file" type="file" accept=".pdf,image/*"></label>
           </div>
-          <label class="check"><input type="checkbox" name="free" checked> חינם למשתמשים מאושרים</label>
+          <label class="check"><input type="checkbox" name="sub" checked> כלול במנוי בתי ספר</label>
           <label class="check"><input type="checkbox" name="pub"> לפרסם מיד</label>
           <button class="btn" type="submit">הוספה</button>
           <p class="muted small">הקובץ יישמר באחסון מוגן ויוצג רק בתוך האתר, לעולם לא כקישור ציבורי.</p>
         </form>
         <table class="tbl">
-          <thead><tr><th>שם</th><th>סוג</th><th>כיתות</th><th>מחיר</th><th>למקום</th><th>סטטוס</th><th></th></tr></thead>
+          <thead><tr><th>שם</th><th>סוג</th><th>כיתות</th><th>דיגיטלי</th><th>מודפס</th><th>סטטוס</th><th></th></tr></thead>
           <tbody id="product-rows">
-            <tr><td>אותיות ומילים</td><td>חוברת</td><td>א׳–ב׳</td><td>חינם</td><td>₪ 12</td><td><span class="st pub">מפורסם</span></td><td class="act"><button>עריכה</button></td></tr>
-            <tr><td>חגי ישראל</td><td>חוברת</td><td>ב׳–ד׳</td><td>₪ 35</td><td>₪ 15</td><td><span class="st pub">מפורסם</span></td><td class="act"><button>עריכה</button></td></tr>
-            <tr><td>סיפורי בראשית</td><td>חוברת</td><td>ג׳–ה׳</td><td>₪ 30</td><td>₪ 12</td><td><span class="st draft">טיוטה</span></td><td class="act"><button>עריכה</button></td></tr>
-            <tr><td>פרשת ויצא</td><td>סרטון</td><td>הכל</td><td>חינם</td><td>-</td><td><span class="st pub">מפורסם</span></td><td class="act"><button>עריכה</button></td></tr>
+            <tr><td>אותיות ומילים</td><td>חוברת</td><td>א׳–ב׳</td><td>₪45</td><td>₪45</td><td><span class="st pub">מפורסם</span></td><td class="act"><button>עריכה</button></td></tr>
+            <tr><td>חגי ישראל</td><td>חוברת</td><td>ב׳–ד׳</td><td>₪55</td><td>₪55</td><td><span class="st pub">מפורסם</span></td><td class="act"><button>עריכה</button></td></tr>
+            <tr><td>סיפורי בראשית</td><td>חוברת</td><td>ג׳–ה׳</td><td>₪50</td><td>₪50</td><td><span class="st pub">מפורסם</span></td><td class="act"><button>עריכה</button></td></tr>
+            <tr><td>חשבון בכיף</td><td>חוברת</td><td>א׳–ב׳</td><td>₪45</td><td>-</td><td><span class="st draft">טיוטה</span></td><td class="act"><button>עריכה</button></td></tr>
+            <tr><td>פרשת ויצא</td><td>סרטון</td><td>הכל</td><td>במנוי</td><td>-</td><td><span class="st pub">מפורסם</span></td><td class="act"><button>עריכה</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tab-panel" id="print" hidden>
+        <p class="muted">הזמנות ששולמו וממתינות לשליחה ידנית מול הספק.</p>
+        <table class="tbl">
+          <thead><tr><th>תאריך</th><th>לקוח</th><th>חוברת</th><th>כמות</th><th>עיר</th><th>טלפון</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>05/12</td><td>משפחת אברהם</td><td>אותיות ומילים</td><td>2</td><td>ירושלים</td><td dir="ltr">050-0000000</td><td class="act"><button class="ok">סומן כנשלח</button></td></tr>
+            <tr><td>04/12</td><td>גן לדוגמה</td><td>מועדי תשרי</td><td>25</td><td>בני ברק</td><td dir="ltr">052-0000000</td><td class="act"><button class="ok">סומן כנשלח</button></td></tr>
+            <tr><td>02/12</td><td>יעל מור</td><td>חגי ישראל</td><td>1</td><td>חיפה</td><td dir="ltr">054-0000000</td><td class="act"><button class="ok">סומן כנשלח</button></td></tr>
           </tbody>
         </table>
       </div>
@@ -102,23 +121,24 @@
       <div class="tab-panel" id="users" hidden>
         <input class="search" placeholder="חיפוש משתמש…" id="user-search">
         <table class="tbl">
-          <thead><tr><th>שם</th><th>תפקיד</th><th>מוסד / כיתה</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead>
+          <thead><tr><th>שם</th><th>תפקיד</th><th>מוסד / כיתה</th><th>גישה</th><th>כניסה אחרונה</th><th></th></tr></thead>
           <tbody id="user-rows">
-            <tr><td>שרה גולד</td><td>מורה</td><td>בית ספר לדוגמה</td><td>היום</td><td><span class="st pub">פעיל</span></td><td class="act"><button>השהיה</button></td></tr>
-            <tr><td>יוסי מזרחי</td><td>תלמיד</td><td>ג׳1</td><td>אתמול</td><td><span class="st pub">פעיל</span></td><td class="act"><button>השהיה</button></td></tr>
-            <tr><td>נועה ברק</td><td>אישי</td><td>-</td><td>לפני שבוע</td><td><span class="st pub">פעיל</span></td><td class="act"><button>השהיה</button></td></tr>
-            <tr><td>אבי שלום</td><td>תלמיד</td><td>ד׳1</td><td>לפני חודש</td><td><span class="st draft">מושהה</span></td><td class="act"><button>הפעלה</button></td></tr>
+            <tr><td>שרה גולד</td><td>מורה</td><td>בית ספר לדוגמה</td><td>מנוי</td><td>היום</td><td class="act"><button>השהיה</button></td></tr>
+            <tr><td>יוסי מזרחי</td><td>תלמיד</td><td>בית ספר לדוגמה · ג׳1</td><td>מנוי</td><td>אתמול</td><td class="act"><button>השהיה</button></td></tr>
+            <tr><td>רחל לוי</td><td>אישי</td><td>-</td><td>חגי ישראל</td><td>לפני שבוע</td><td class="act"><button>השהיה</button></td></tr>
+            <tr><td>אבי שלום</td><td>תלמיד</td><td>תלמוד תורה לדוגמה · ד׳1</td><td>מנוי</td><td>לפני חודש</td><td class="act"><button>השהיה</button></td></tr>
           </tbody>
         </table>
       </div>
 
       <div class="tab-panel" id="schools" hidden>
         <table class="tbl">
-          <thead><tr><th>מוסד</th><th>קוד</th><th>מקומות</th><th>בשימוש</th><th>מחיר למקום</th><th>תוקף</th><th></th></tr></thead>
+          <thead><tr><th>מוסד</th><th>קוד</th><th>מקומות</th><th>בשימוש</th><th>סכום שנתי</th><th>תוקף</th><th></th></tr></thead>
           <tbody>
-            <tr><td>בית ספר לדוגמה</td><td><code>MEIR-1234</code></td><td>128</td><td>96</td><td>₪ ___</td><td>08/2027</td><td class="act"><button>עריכה</button></td></tr>
-            <tr><td>תלמוד תורה לדוגמה</td><td><code>MEIR-5521</code></td><td>160</td><td>142</td><td>₪ ___</td><td>08/2027</td><td class="act"><button>עריכה</button></td></tr>
-            <tr><td>כיתה ב׳ · מורה פרטית</td><td><code>MEIR-2B7</code></td><td>32</td><td>30</td><td>₪ ___</td><td>06/2027</td><td class="act"><button>עריכה</button></td></tr>
+            <tr><td>בית ספר לדוגמה</td><td><code>MEIR-1234</code></td><td>128</td><td>118</td><td>₪12,800</td><td>08/2027</td><td class="act"><button>מקומות</button></td></tr>
+            <tr><td>תלמוד תורה לדוגמה</td><td><code>MEIR-5521</code></td><td>160</td><td>142</td><td>₪16,000</td><td>08/2027</td><td class="act"><button>מקומות</button></td></tr>
+            <tr><td>כיתה ב׳ · מורה פרטית</td><td><code>MEIR-2B7</code></td><td>32</td><td>30</td><td>₪3,200</td><td>06/2027</td><td class="act"><button>מקומות</button></td></tr>
+            <tr><td>מרכז למידה לדוגמה</td><td><code>MEIR-7781</code></td><td>3</td><td>3</td><td>₪300</td><td>11/2027</td><td class="act"><button>מקומות</button></td></tr>
           </tbody>
         </table>
       </div>
@@ -128,14 +148,14 @@
   <footer class="site-footer">
     <div class="wrap foot">
       <div>
-        <a class="logo" href="index.html"><span class="spark" aria-hidden="true">✦</span>חומרים מאירים</a>
+        <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#f6c453" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="10" y1="9" x2="14" y2="13"/><line x1="38" y1="9" x2="34" y2="13"/><line x1="3" y1="21" x2="9" y2="21"/><line x1="45" y1="21" x2="39" y2="21"/></g><path d="M14 27a10 10 0 0 1 20 0z" fill="#f6c453"/><path d="M3 30c7-3 15-3 21 2c6-5 14-5 21-2v13c-7-3-15-3-21 2c-6-5-14-5-21-2z" fill="currentColor"/><path d="M24 32v13" stroke="#2a3d57" stroke-width="2"/></svg>חומרים מאירים</a>
         <p>חומרי לימוד מאוירים מאת מאיר.</p>
       </div>
       <div class="foot-links">
-        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="contact.html">צור קשר</a><a href="admin.html">ניהול</a>
+        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="print.html">חוברות מודפסות</a><a href="admin.html">ניהול</a>
       </div>
     </div>
-    <div class="wrap fine">© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש מורשה בלבד · טיוטה, טקסטים לדוגמה</div>
+    <div class="wrap fine">© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש מורשה בלבד · אתר הדגמה, תוכן לדוגמה</div>
   </footer>
   <script src="assets/main.js"></script>
 </body>

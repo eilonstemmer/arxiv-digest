@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>אזור מורים · חומרים מאירים</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet">
@@ -11,14 +12,13 @@
 </head>
 <body>
   <!-- עריכה: הודעה עליונה -->
-  <a class="announce" href="parasha.html">חדש: סרטוני פרשת השבוע לשנת תשפ״ז · <u>לצפייה</u> ‹‹</a>
+  <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למקום לשנה · גישה מיידית · <u>להצטרפות</u> ‹‹</a>
 
   <header class="topbar">
     <div class="wrap bar">
-      <a class="logo" href="index.html"><span class="spark" aria-hidden="true">✦</span>חומרים מאירים</a>
+      <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#f6c453" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="10" y1="9" x2="14" y2="13"/><line x1="38" y1="9" x2="34" y2="13"/><line x1="3" y1="21" x2="9" y2="21"/><line x1="45" y1="21" x2="39" y2="21"/></g><path d="M14 27a10 10 0 0 1 20 0z" fill="#f6c453"/><path d="M3 30c7-3 15-3 21 2c6-5 14-5 21-2v13c-7-3-15-3-21 2c-6-5-14-5-21-2z" fill="currentColor"/><path d="M24 32v13" stroke="#2a3d57" stroke-width="2"/></svg>חומרים מאירים</a>
       <div class="utils">
         <a href="parasha.html"><span class="ui-ic">▷</span><span class="ui-tx">YouTube</span></a>
-        <a href="contact.html"><span class="ui-ic">✉</span><span class="ui-tx">צור קשר</span></a>
         <a class="teacher-login" href="teachers.html#login"><span class="ui-ic">👤</span><span>כניסת מורים</span></a>
         <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="תפריט">☰</button>
       </div>
@@ -31,7 +31,7 @@
         <a href="parasha.html"><small>פרשת</small>השבוע</a>
         <a href="teachers.html" aria-current="page"><small>אזור</small>מורים</a>
         <a href="extras.html"><small>תוספות</small>ומשחקים</a>
-        <a href="print.html"><small>חומרים</small>מודפסים</a>
+        <a href="print.html"><small>חוברות</small>מודפסות</a>
         <a href="access.html"><small>מנוי</small>לבתי ספר</a>
       <a class="search-btn" href="students.html" aria-label="חיפוש">⌕</a>
     </div>
@@ -43,27 +43,28 @@
         <!-- עריכה: כותרת ופתיח -->
         <p class="kicker">אזור מורים</p>
         <h1>חומרי עבודה למורה</h1>
-        <p class="lead">מערכי שיעור, מדריכים והפעלות לכיתה. האזור פתוח למורים עם גישה אישית או דרך מנוי בית הספר.</p>
+        <p class="lead">אזור המורים פתוח דרך מנוי בית הספר. כל מורה נכנס עם קוד בית הספר ותופס מקום אחד מתוך המנוי.</p>
       </div>
     </section>
 
     <section class="wrap block two">
       <form class="panel" id="login" onsubmit="return mock(this)">
         <h2>כניסת מורים</h2>
+        <label>קוד בית ספר<input required placeholder="MEIR-1234" dir="ltr"></label>
         <label>דוא״ל<input type="email" required autocomplete="email"></label>
         <label>סיסמה<input type="password" required autocomplete="current-password"></label>
-        <label>קוד בית ספר <span class="muted">(אם יש מנוי)</span><input placeholder="SCHOOL-1234" dir="ltr"></label>
         <button class="btn" type="submit">כניסה</button>
-        <p class="muted small">אין עדיין חשבון? <a href="access.html">בקשת גישה למורים</a> · טיוטה, אין התחברות אמיתית.</p>
+        <p class="muted small">אין לבית הספר מנוי? <a href="access.html">להצטרפות</a> · אתר הדגמה, אין התחברות אמיתית.</p>
       </form>
       <div>
         <!-- עריכה: חומרי המורים -->
         <ul class="list locked-list">
-          <li><span>🔒 מערכי שיעור לכל חוברת</span><span class="muted">למורים</span></li>
-          <li><span>🔒 מדריך למורה ותשובות</span><span class="muted">למורים</span></li>
-          <li><span>🔒 הפעלות ומשחקים לכיתה</span><span class="muted">למורים</span></li>
-          <li><span>🔒 מבחנים ודפי הערכה</span><span class="muted">למורים</span></li>
-          <li><span>🔒 ניהול הכיתה ומקומות</span><span class="muted">למורים</span></li>
+          <li><span>🔒 מערכי שיעור לכל חוברת (8)</span><span class="muted">PDF לצפייה</span></li>
+          <li><span>🔒 מדריך למורה ודף תשובות</span><span class="muted">לצפייה</span></li>
+          <li><span>🔒 מצגות להקרנה בכיתה</span><span class="muted">הקרנה</span></li>
+          <li><span>🔒 הפעלות ומשחקים קבוצתיים</span><span class="muted">לצפייה</span></li>
+          <li><span>🔒 מבחנים ודפי הערכה</span><span class="muted">לצפייה</span></li>
+          <li><span>🔒 ניהול התלמידים בכיתה</span><span class="muted">לרכזים</span></li>
         </ul>
       </div>
     </section>
@@ -72,14 +73,14 @@
   <footer class="site-footer">
     <div class="wrap foot">
       <div>
-        <a class="logo" href="index.html"><span class="spark" aria-hidden="true">✦</span>חומרים מאירים</a>
+        <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><g stroke="#f6c453" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="10" y1="9" x2="14" y2="13"/><line x1="38" y1="9" x2="34" y2="13"/><line x1="3" y1="21" x2="9" y2="21"/><line x1="45" y1="21" x2="39" y2="21"/></g><path d="M14 27a10 10 0 0 1 20 0z" fill="#f6c453"/><path d="M3 30c7-3 15-3 21 2c6-5 14-5 21-2v13c-7-3-15-3-21 2c-6-5-14-5-21-2z" fill="currentColor"/><path d="M24 32v13" stroke="#2a3d57" stroke-width="2"/></svg>חומרים מאירים</a>
         <p>חומרי לימוד מאוירים מאת מאיר.</p>
       </div>
       <div class="foot-links">
-        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="contact.html">צור קשר</a><a href="admin.html">ניהול</a>
+        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="print.html">חוברות מודפסות</a><a href="admin.html">ניהול</a>
       </div>
     </div>
-    <div class="wrap fine">© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש מורשה בלבד · טיוטה, טקסטים לדוגמה</div>
+    <div class="wrap fine">© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש מורשה בלבד · אתר הדגמה, תוכן לדוגמה</div>
   </footer>
   <script src="assets/main.js"></script>
 </body>
