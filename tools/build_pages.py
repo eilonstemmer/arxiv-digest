@@ -141,17 +141,22 @@ PAGES["viewer.html"] = ("צפייה", f"""    <section class="wrap block">
       <div class="viewer" id="viewer" data-pages="0">
         <div class="viewer-top">
           <strong id="v-title">טוען…</strong>
-          <button class="btn small-btn project" hidden>⛶ הקרנה בכיתה</button>
+          <button class="btn project-btn" id="v-project" hidden>▶ הקרנה בכיתה</button>
         </div>
+        <p class="project-hint" id="v-hint" hidden>חברו את המחשב למקרן ולחצו "הקרנה בכיתה". החוברת תמלא את המסך. מעבר עמודים: חצים במקלדת, שלט מצגות, או לחיצה על צד המסך.</p>
         <div class="viewer-page" id="v-stage">
           <canvas id="v-canvas" aria-label="עמוד החוברת"></canvas>
-          <div class="shield" id="v-shield" hidden><p>הצפייה מושהית.<br>חזרו לחלון כדי להמשיך.</p></div>
+          <button class="side side-prev" data-dir="-1" aria-label="עמוד קודם">›</button>
+          <button class="side side-next" data-dir="1" aria-label="עמוד הבא">‹</button>
+          <div class="start" id="v-start" hidden><button class="btn big">▶ התחלת הקרנה</button><p>מסך מלא · Esc ליציאה</p></div>
+          <div class="shield" id="v-shield" hidden><p>הצפייה מושהית.<br>לחצו כאן כדי להמשיך.</p></div>
           <div class="locked" id="v-locked" hidden></div>
         </div>
         <div class="viewer-controls">
           <button class="pg" data-dir="-1" aria-label="עמוד קודם">→</button>
           <span class="pg-num">עמוד <b id="v-n">1</b> מתוך <span id="v-total">-</span></span>
           <button class="pg" data-dir="1" aria-label="עמוד הבא">←</button>
+          <button class="pg exit" id="v-exit" aria-label="יציאה מהקרנה">✕ יציאה</button>
         </div>
       </div>
       <p class="muted center small">החוברת מוצגת בתוך האתר בלבד ומסומנת בפרטי החשבון שלכם. אין הורדה, העתקה או הדפסה.</p>

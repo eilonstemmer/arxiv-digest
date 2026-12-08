@@ -267,8 +267,6 @@ code { background: var(--bg); padding: 2px 8px; border-radius: 6px; direction: l
 .ds-lines { width: 80%; display: grid; gap: 22px; margin: 14px 0; }
 .ds-lines span { border-bottom: 2px dashed #c9d1dc; height: 18px; }
 .ds-note { margin-top: auto; color: var(--muted); font-size: .85rem; }
-.viewer:fullscreen { display: flex; flex-direction: column; background: #fff; border-radius: 0; }
-.viewer:fullscreen .viewer-page { flex: 1; max-height: none; width: auto; aspect-ratio: 3 / 4; height: calc(100vh - 160px); }
 .settings { display: flex; flex-wrap: wrap; gap: 16px; background: var(--gold); border-radius: var(--radius); padding: 18px 22px; margin-bottom: 22px; }
 .settings label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; font-size: .92rem; }
 
@@ -302,7 +300,6 @@ code { background: var(--bg); padding: 2px 8px; border-radius: 6px; direction: l
 .shield { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; text-align: center; background: var(--navy); color: #fff; font-size: 1.2rem; cursor: pointer; }
 .viewer .locked { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; text-align: center; }
 .viewer .locked .btn { justify-self: center; }
-.viewer:fullscreen .viewer-page { height: calc(100vh - 140px); width: 100%; aspect-ratio: auto; margin: 0; }
 @media print { body * { display: none !important; } body::before { content: "הדפסה אינה זמינה. לעותק מודפס: חומרים מאירים › חוברות מודפסות"; display: block; padding: 40px; font: 20px sans-serif; } }
 .viewer-page { width: min(94%, 720px); max-height: 80vh; }
 @media (max-width: 520px) { .buy-row { justify-content: center; text-align: center; } .buy-row .btn { flex: 1 1 100%; } }
@@ -311,3 +308,28 @@ code { background: var(--bg); padding: 2px 8px; border-radius: 6px; direction: l
 .legal ul { padding-inline-start: 20px; }
 label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: .9rem; }
 label.check input { width: auto; margin-top: 4px; }
+
+/* ---------- viewer: projection ---------- */
+.project-btn { font-size: 1.05rem; padding: 12px 22px; }
+.project-hint { margin: 0; padding: 10px 20px; background: #fff8e6; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.pg.exit { display: none; }
+.side, .start { display: none; }
+body.no-scroll { overflow: hidden; }
+.viewer.projecting { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #000; border: 0; border-radius: 0; }
+.viewer.projecting .viewer-top, .viewer.projecting .project-hint { display: none; }
+.viewer.projecting .viewer-page { flex: 1; width: 100%; max-height: none; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; background: #000; cursor: pointer; }
+.viewer.projecting .viewer-controls { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); border: 0; border-radius: 99px;
+  background: rgba(20,24,32,.82); color: #fff; padding: 8px 18px; gap: 18px; transition: opacity .3s; }
+.viewer.projecting .pg { color: #fff; border-color: rgba(255,255,255,.35); background: transparent; }
+.viewer.projecting .pg.exit { display: inline-flex; align-items: center; justify-content: center; width: auto; padding: 0 14px; border-radius: 99px; font-size: .95rem; }
+.viewer.projecting .side { display: grid; place-items: center; position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  width: 64px; height: 120px; border: 0; border-radius: 14px; background: rgba(255,255,255,.12); color: #fff; font-size: 3.2rem; cursor: pointer; transition: opacity .3s; }
+.viewer.projecting .side:hover { background: rgba(255,255,255,.25); }
+.viewer.projecting .side-prev { right: 16px; }
+.viewer.projecting .side-next { left: 16px; }
+.viewer.projecting.first .side-prev, .viewer.projecting.last .side-next { visibility: hidden; }
+.viewer.projecting.idle, .viewer.projecting.idle .viewer-page { cursor: none; }
+.viewer.projecting.idle .viewer-controls, .viewer.projecting.idle .side { opacity: 0; pointer-events: none; }
+.viewer .start:not([hidden]) { display: grid; place-content: center; gap: 12px; text-align: center; position: absolute; inset: 0; z-index: 4; background: rgba(31,42,58,.55); color: #fff; }
+.btn.big { font-size: 1.4rem; padding: 18px 36px; }
+.card-project { display: block; text-align: center; font-weight: 700; font-size: .9rem; margin-top: 2px; }

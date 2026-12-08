@@ -65,7 +65,7 @@ function coverHtml(p) {
 
 function card(p) {
   const digital = p.access
-    ? `<div class="buy-row"><span>דיגיטלי · <b>יש לך גישה</b></span><a class="btn" href="viewer.html?id=${p.id}">לצפייה</a></div>`
+    ? `<div class="buy-row"><span>דיגיטלי · <b>יש לך גישה</b></span><a class="btn" href="viewer.html?id=${p.id}&project=1">▶ הקרנה בכיתה</a><a class="btn ghost" href="viewer.html?id=${p.id}">צפייה</a></div>`
     : p.price > 0
       ? `<div class="buy-row"><span>דיגיטלי <b>${nis(p.price)}</b></span><button class="btn" data-buy="${p.id}">קבלת גישה</button></div>`
       : `<div class="buy-row"><span>כלול במנוי בית ספר</span><a class="btn ghost" href="access.html#plans">למנוי</a></div>`;

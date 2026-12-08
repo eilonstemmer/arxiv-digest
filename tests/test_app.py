@@ -185,3 +185,16 @@ def test_password_reset(mod):
     d = TestClient(mod.app)
     assert d.post("/api/login", json={"email": "forgot@example.com", "password": "password1"}).status_code == 401
     assert d.post("/api/login", json={"email": "forgot@example.com", "password": "newpassword"}).status_code == 200
+
+
+def test_admin_delete_product(mod):
+    c = client(mod)
+    assert c.post("/api/login", json={"email": "admin@example.com", "password": "admin-pass-123"}).status_code == 200
+    pid = c.get("/api/products").json()[0]["id"]
+    u = TestClient(mod.app)
+    reg(u, "buyer-del@example.com")
+    assert u.delete(f"/api/admin/products/{pid}").status_code == 403  # not admin
+    assert c.delete(f"/api/admin/products/{pid}").status_code == 200
+    assert all(p["id"] != pid for p in c.get("/api/admin/products").json())
+    assert c.get(f"/api/cover/{pid}").status_code == 404
+    assert c.delete(f"/api/admin/products/{pid}").status_code == 404

@@ -587,7 +587,22 @@ def admin_overview(con=Depends(db), _=Depends(require_admin)):
 
 @app.get("/api/admin/products")
 def admin_products(con=Depends(db), user=Depends(require_admin)):
-    return [product_json(con, user, p) for p in con.execute("SELECT * FROM products ORDER BY id DESC")]
+    buyers = dict(con.execute("SELECT product_id, COUNT(*) FROM purchases GROUP BY product_id").fetchall())
+    return [product_json(con, user, p) | {"buyers": buyers.get(p["id"], 0)}
+            for p in con.execute("SELECT * FROM products ORDER BY id DESC")]
+
+
+@app.delete("/api/admin/products/{pid}")
+def admin_delete_product(pid: int, con=Depends(db), _=Depends(require_admin)):
+    """Remove a product for good: its page images, and the access of anyone who bought it.
+    Paid orders keep the title in their record, so sales history stays intact."""
+    if not con.execute("SELECT 1 FROM products WHERE id = ?", (pid,)).fetchone():
+        raise HTTPException(404)
+    con.execute("DELETE FROM purchases WHERE product_id = ?", (pid,))
+    con.execute("DELETE FROM products WHERE id = ?", (pid,))
+    con.commit()
+    STORE.delete_prefix(f"{pid}/")
+    return {"ok": True}
 
 
 def save_pages(pid: int, data: bytes, filename: str) -> int:

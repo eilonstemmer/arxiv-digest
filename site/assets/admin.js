@@ -37,13 +37,22 @@ document.addEventListener("me-ready", async () => {
 
     async products() {
       const ps = await api("/admin/products");
-      $("#product-table").innerHTML = table(["שם", "סוג", "כיתות", "עמודים", "דיגיטלי ₪", "מודפס ₪", "במנוי", "מפורסם", "קובץ חדש"], ps.map((p) =>
+      $("#product-table").innerHTML = table(["שם", "סוג", "כיתות", "עמודים", "דיגיטלי ₪", "מודפס ₪", "במנוי", "מפורסם", "קובץ חדש", ""], ps.map((p) =>
         `<tr data-id="${p.id}"><td><a href="viewer.html?id=${p.id}">${esc(p.title)} ${esc(p.subtitle)}</a></td><td>${kindName[p.kind] || p.kind}</td><td>${esc(p.grades)}</td><td>${p.pages}</td>
         <td><input class="mini" data-f="price" type="number" min="0" value="${p.price}"></td>
         <td><input class="mini" data-f="print_price" type="number" min="0" value="${p.print_price ?? ""}" placeholder="אין"></td>
         <td><input type="checkbox" data-f="in_sub" ${p.in_sub ? "checked" : ""}></td>
         <td><input type="checkbox" data-f="published" ${p.published ? "checked" : ""}></td>
-        <td><input type="file" class="mini-file" accept=".pdf,image/*"></td></tr>`));
+        <td><input type="file" class="mini-file" accept=".pdf,image/*"></td>
+        <td class="act"><button class="no" data-remove="${p.id}" data-buyers="${p.buyers}" data-name="${esc(p.title)} ${esc(p.subtitle)}">מחיקה</button></td></tr>`));
+      $$("#product-table [data-remove]").forEach((b) => b.addEventListener("click", async () => {
+        const buyers = +b.dataset.buyers;
+        const msg = `למחוק את "${b.dataset.name}" לצמיתות?\n` +
+          (buyers ? `${buyers} לקוחות קנו אותו ויאבדו גישה אליו.\nכדי רק להסתיר מהאתר, בטלו את הסימון "מפורסם".` : "לא ניתן לשחזר.");
+        if (!confirm(msg)) return;
+        await api("/admin/products/" + b.dataset.remove, { method: "DELETE" });
+        tabs.products();
+      }));
       $$("#product-table [data-f]").forEach((inp) => inp.addEventListener("change", async () => {
         const id = inp.closest("tr").dataset.id, f = inp.dataset.f;
         const v = inp.type === "checkbox" ? (inp.checked ? 1 : 0) : inp.value === "" ? null : +inp.value;
