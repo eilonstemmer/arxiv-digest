@@ -25,7 +25,7 @@ DATA = Path(os.environ.get("DATA_DIR", ROOT / "data"))
 PAGES = DATA / "pages"  # used only when Blob storage is not configured
 STORE: Store | None = None
 BACKUP_HOURS = 6
-PAYMENTS = os.environ.get("PAYMENTS", "fake")  # only "fake" exists until a provider is chosen
+PAYMENTS = os.environ.get("PAYMENTS", "off")  # "fake" = demo pay button; must be set explicitly, never in production
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
 SESSION_DAYS = 30
 

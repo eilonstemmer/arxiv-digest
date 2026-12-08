@@ -68,7 +68,8 @@ def ensure_admin(con: sqlite3.Connection, hash_pw: Callable[[str], str]) -> None
         return
     row = con.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
     if row:
-        con.execute("UPDATE users SET role = 'admin', active = 1 WHERE id = ?", (row[0],))
+        # env is the source of truth: changing ADMIN_PASSWORD + restart resets the password
+        con.execute("UPDATE users SET role = 'admin', active = 1, pw = ? WHERE id = ?", (hash_pw(pw), row[0]))
     else:
         con.execute("INSERT INTO users(email, name, pw, role) VALUES (?, ?, ?, 'admin')",
                     (email, "מאיר", hash_pw(pw)))

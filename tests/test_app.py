@@ -12,6 +12,7 @@ def mod(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ADMIN_EMAIL", "admin@example.com")
     monkeypatch.setenv("ADMIN_PASSWORD", "admin-pass-123")
+    monkeypatch.setenv("PAYMENTS", "fake")
     import app.main
     return importlib.reload(app.main)
 
@@ -131,3 +132,22 @@ def test_signup_cannot_become_admin(mod):
     assert r.status_code == 409  # admin already exists from env
     reg(c, "x@example.com")
     assert c.get("/api/admin/users").status_code == 403
+
+
+def test_fake_pay_off_by_default(mod, monkeypatch):
+    monkeypatch.delenv("PAYMENTS")
+    import app.main
+    m = importlib.reload(app.main)
+    c = client(m)
+    reg(c, "nopay@example.com")
+    oid = c.post("/api/checkout", json={"kind": "digital", "product_id": 1}).json()["redirect"].split("=")[1]
+    assert c.post(f"/api/pay/fake/{oid}").status_code == 404
+
+
+def test_admin_password_follows_env(mod, monkeypatch):
+    client(mod)  # creates admin with admin-pass-123
+    monkeypatch.setenv("ADMIN_PASSWORD", "new-pass-456")
+    import app.main
+    c = client(importlib.reload(app.main))
+    assert c.post("/api/login", json={"email": "admin@example.com", "password": "new-pass-456"}).status_code == 200
+    assert c.post("/api/login", json={"email": "admin@example.com", "password": "admin-pass-123"}).status_code == 401

@@ -29,7 +29,8 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=change-me uvicorn app.main:app --relo
 
 Env: `DATA_DIR` (database + page images, default ./data), `ADMIN_EMAIL`/`ADMIN_PASSWORD`
 (admin account; public signup can never become admin), `COOKIE_SECURE=1` behind HTTPS,
-`PAYMENTS=fake` (only mode until a payment provider is chosen).
+`PAYMENTS=fake` turns on the demo pay button (off by default; never set it in production).
+`ADMIN_PASSWORD` is reapplied on every start: change it and restart to reset the admin password.
 
 Tests: `pip install pytest httpx && pytest tests`
 
@@ -72,7 +73,9 @@ Deploy:
 
 ```
 zip -qr app.zip app site requirements.txt -x '*/__pycache__/*'
-az webapp deploy -n meirsmat15618 -g meirs-materials-rg --src-path app.zip --type zip
+# zipdeploy runs the Oryx build (az webapp deploy skipped it and the app failed to start)
+curl -H "Authorization: Bearer $(az account get-access-token --query accessToken -o tsv)" \
+  --data-binary @app.zip 'https://meirsmat15618.scm.azurewebsites.net/api/zipdeploy?isAsync=false'
 ```
 
 F1 limits: 60 CPU-minutes/day, sleeps when idle (first visit after idle is slow), no custom
