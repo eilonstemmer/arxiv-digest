@@ -6,36 +6,48 @@
   <title>תוספות · חומרים מאירים</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header class="site-header">
+  <!-- עריכה: הודעה עליונה -->
+  <a class="announce" href="parasha.html">חדש: סרטוני פרשת השבוע לשנת תשפ״ז · <u>לצפייה</u> ‹‹</a>
+
+  <header class="topbar">
     <div class="wrap bar">
-      <a class="brand" href="index.html"><span class="mark" aria-hidden="true">מ</span>חומרים מאירים</a>
-      <button class="menu-btn" aria-expanded="false" aria-controls="nav">תפריט</button>
-      <nav id="nav" class="nav">
-        <a href="index.html">בית</a>
-        <a href="students.html">חומרים לתלמידים</a>
-        <a href="parasha.html">פרשת השבוע</a>
-        <a href="teachers.html">למורים</a>
-        <a href="extras.html" aria-current="page">תוספות</a>
-        <a href="print.html">חומרים מודפסים</a>
-        <a href="contact.html">צור קשר</a>
-        <a class="btn small" href="access.html">כניסה</a>
-      </nav>
+      <a class="logo" href="index.html"><span class="spark" aria-hidden="true">✦</span>חומרים מאירים</a>
+      <div class="utils">
+        <a href="parasha.html"><span class="ui-ic">▷</span><span class="ui-tx">YouTube</span></a>
+        <a href="contact.html"><span class="ui-ic">✉</span><span class="ui-tx">צור קשר</span></a>
+        <a class="teacher-login" href="teachers.html#login"><span class="ui-ic">👤</span><span>כניסת מורים</span></a>
+        <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="תפריט">☰</button>
+      </div>
     </div>
   </header>
 
+  <nav id="nav" class="mainnav">
+    <div class="wrap navrow">
+        <a href="students.html"><small>חומרים</small>לתלמידים</a>
+        <a href="parasha.html"><small>פרשת</small>השבוע</a>
+        <a href="teachers.html"><small>אזור</small>מורים</a>
+        <a href="extras.html" aria-current="page"><small>תוספות</small>ומשחקים</a>
+        <a href="print.html"><small>חומרים</small>מודפסים</a>
+        <a href="access.html"><small>מנוי</small>לבתי ספר</a>
+      <a class="search-btn" href="students.html" aria-label="חיפוש">⌕</a>
+    </div>
+  </nav>
+
   <main>
-    <section class="page-head wrap">
-      <!-- עריכה: כותרת ופתיח -->
-      <p class="kicker">תוספות</p>
-      <h1>עוד קצת</h1>
-      <p class="lead">דברים קטנים שמשלימים את החומרים.</p>
+    <section class="page-head mint">
+      <div class="wrap">
+        <!-- עריכה: כותרת ופתיח -->
+        <p class="kicker">תוספות ומשחקים</p>
+        <h1>עוד קצת</h1>
+        <p class="lead">דברים קטנים שמשלימים את החומרים.</p>
+      </div>
     </section>
 
-    <section class="wrap">
+    <section class="wrap block">
       <!-- עריכה: רשימת התוספות -->
       <ul class="list">
         <li><span>כרטיסיות אותיות מאוירות</span><span class="muted">לצפייה</span></li>
@@ -47,10 +59,16 @@
   </main>
 
   <footer class="site-footer">
-    <div class="wrap">
-      <p>© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש אישי או כיתתי מורשה בלבד.</p>
-      <p class="muted">טיוטה ראשונה · טקסטים לדוגמה</p>
+    <div class="wrap foot">
+      <div>
+        <a class="logo" href="index.html"><span class="spark" aria-hidden="true">✦</span>חומרים מאירים</a>
+        <p>חומרי לימוד מאוירים מאת מאיר.</p>
+      </div>
+      <div class="foot-links">
+        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="contact.html">צור קשר</a>
+      </div>
     </div>
+    <div class="wrap fine">© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש מורשה בלבד · טיוטה, טקסטים לדוגמה</div>
   </footer>
   <script src="assets/main.js"></script>
 </body>

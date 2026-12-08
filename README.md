@@ -10,9 +10,9 @@ Plain HTML/CSS + a few lines of vanilla JS. No backend, no real login, no paymen
 index.html      Home
 students.html   Student materials (in-site viewer placeholder)
 parasha.html    Weekly parasha (video embed placeholder + list)
-teachers.html   Teacher materials
+teachers.html   Teacher login + locked teacher materials
 extras.html     Extras list
-access.html     Mock login / request access / per-seat licence mock
+access.html     Plans (personal / class / per-seat school subscription), seat calculator, mock login + request
 print.html      Printed materials note
 contact.html    Contact form (mock)
 assets/style.css

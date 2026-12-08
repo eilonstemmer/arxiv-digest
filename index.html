@@ -6,67 +6,124 @@
   <title>בית · חומרים מאירים</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <header class="site-header">
+  <!-- עריכה: הודעה עליונה -->
+  <a class="announce" href="parasha.html">חדש: סרטוני פרשת השבוע לשנת תשפ״ז · <u>לצפייה</u> ‹‹</a>
+
+  <header class="topbar">
     <div class="wrap bar">
-      <a class="brand" href="index.html"><span class="mark" aria-hidden="true">מ</span>חומרים מאירים</a>
-      <button class="menu-btn" aria-expanded="false" aria-controls="nav">תפריט</button>
-      <nav id="nav" class="nav">
-        <a href="index.html" aria-current="page">בית</a>
-        <a href="students.html">חומרים לתלמידים</a>
-        <a href="parasha.html">פרשת השבוע</a>
-        <a href="teachers.html">למורים</a>
-        <a href="extras.html">תוספות</a>
-        <a href="print.html">חומרים מודפסים</a>
-        <a href="contact.html">צור קשר</a>
-        <a class="btn small" href="access.html">כניסה</a>
-      </nav>
+      <a class="logo" href="index.html"><span class="spark" aria-hidden="true">✦</span>חומרים מאירים</a>
+      <div class="utils">
+        <a href="parasha.html"><span class="ui-ic">▷</span><span class="ui-tx">YouTube</span></a>
+        <a href="contact.html"><span class="ui-ic">✉</span><span class="ui-tx">צור קשר</span></a>
+        <a class="teacher-login" href="teachers.html#login"><span class="ui-ic">👤</span><span>כניסת מורים</span></a>
+        <button class="menu-btn" aria-expanded="false" aria-controls="nav" aria-label="תפריט">☰</button>
+      </div>
     </div>
   </header>
 
+  <nav id="nav" class="mainnav">
+    <div class="wrap navrow">
+        <a href="students.html"><small>חומרים</small>לתלמידים</a>
+        <a href="parasha.html"><small>פרשת</small>השבוע</a>
+        <a href="teachers.html"><small>אזור</small>מורים</a>
+        <a href="extras.html"><small>תוספות</small>ומשחקים</a>
+        <a href="print.html"><small>חומרים</small>מודפסים</a>
+        <a href="access.html"><small>מנוי</small>לבתי ספר</a>
+      <a class="search-btn" href="students.html" aria-label="חיפוש">⌕</a>
+    </div>
+  </nav>
+
   <main>
-    <section class="hero wrap">
-      <div class="hero-text">
-        <!-- עריכה: משפט פתיחה -->
-        <p class="kicker">ברוכים הבאים</p>
-        <h1>חומרי לימוד מאוירים,<br>שנכתבו באהבה ובסבלנות.</h1>
-        <p class="lead">דפי עבודה, חוברות, סרטונים וחומרי הוראה שמאיר יוצר בעצמו, לתלמידים, להורים ולמורים. כל דף מאויר ביד, כל שיעור נבנה בכוונה.</p>
-        <div class="actions">
-          <a class="btn" href="students.html">לחומרים לתלמידים</a>
-          <a class="btn ghost" href="access.html">איך מקבלים גישה</a>
+    <section class="hero">
+      <div class="wrap">
+        <form class="finder" onsubmit="location.href='students.html';return false">
+          <div class="finder-tx"><b>מחפשים חומר?</b><span>בואו נמצא אותו יחד</span></div>
+          <select aria-label="כיתה"><option>כיתה</option><option>א׳</option><option>ב׳</option><option>ג׳</option><option>ד׳</option><option>ה׳</option><option>ו׳</option></select>
+          <button class="go" aria-label="חיפוש">←</button>
+        </form>
+        <div class="hero-grid">
+          <div class="hero-text">
+            <!-- עריכה: משפט פתיחה -->
+            <h1>חומרי לימוד מאוירים<br>שמאירים את הכיתה</h1>
+            <p class="lead">דפי עבודה, חוברות, סרטוני פרשת השבוע וחומרי הוראה שמאיר יוצר בעצמו. גישה חינם למשתמשים מאושרים, ומנוי לפי מקומות לבתי ספר.</p>
+            <div class="actions">
+              <a class="btn" href="students.html">לכל החומרים ‹</a>
+              <a class="btn ghost" href="access.html#plans">מנוי לבית ספר</a>
+            </div>
+          </div>
+          <div class="hero-books" aria-hidden="true">
+            <div class="cover c2"><span class="cv-brand">✦ חומרים מאירים</span><span class="cv-label"><b>חגי</b><small>ישראל</small></span><span class="cv-foot">חוברת מאוירת</span></div>
+            <div class="cover c1"><span class="cv-brand">✦ חומרים מאירים</span><span class="cv-label"><b>אותיות</b><small>ומילים</small></span><span class="cv-foot">חוברת מאוירת</span></div>
+          </div>
         </div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <svg viewBox="0 0 200 200"><path class="blob a" d="M43,-58C56,-47,66,-33,70,-17C74,-1,72,17,63,31C54,46,37,56,19,63C1,70,-19,72,-36,64C-52,56,-66,38,-71,18C-76,-2,-72,-24,-60,-39C-48,-54,-28,-62,-9,-63C10,-63,29,-68,43,-58Z" transform="translate(100 100)"/><rect class="sheet" x="62" y="52" width="72" height="92" rx="6"/><line x1="74" y1="72" x2="120" y2="72"/><line x1="74" y1="86" x2="112" y2="86"/><circle class="sun" cx="104" cy="116" r="12"/></svg>
+    </section>
+
+    <section class="wrap block">
+      <div class="block-head"><h2>החוברות החדשות</h2><a class="more" href="students.html">לכל החוברות ‹</a></div>
+      <div class="grid">
+        <article class="product">
+          <span class="badge-dot">חדש</span><div class="cover c1"><span class="cv-brand">✦ חומרים מאירים</span><span class="cv-label"><b>אותיות</b><small>ומילים</small></span><span class="cv-foot">חוברת מאוירת</span></div>
+          <h3>אותיות ומילים</h3>
+          <p class="meta">כיתות א׳–ב׳ · 12 עמודים</p>
+          <a class="more" href="students.html">לפרטים נוספים</a>
+          <a class="btn" href="students.html#viewer">לצפייה</a>
+        </article>
+        <article class="product">
+          <span class="badge-dot">חדש</span><div class="cover c2"><span class="cv-brand">✦ חומרים מאירים</span><span class="cv-label"><b>חגי</b><small>ישראל</small></span><span class="cv-foot">חוברת מאוירת</span></div>
+          <h3>חגי ישראל</h3>
+          <p class="meta">כיתות ב׳–ד׳ · 20 עמודים</p>
+          <a class="more" href="students.html">לפרטים נוספים</a>
+          <a class="btn" href="students.html#viewer">לצפייה</a>
+        </article>
+        <article class="product">
+          <div class="cover c3"><span class="cv-brand">✦ חומרים מאירים</span><span class="cv-label"><b>סיפורי</b><small>בראשית</small></span><span class="cv-foot">חוברת מאוירת</span></div>
+          <h3>סיפורי בראשית</h3>
+          <p class="meta">כיתות ג׳–ה׳ · 16 עמודים</p>
+          <a class="more" href="students.html">לפרטים נוספים</a>
+          <a class="btn" href="students.html#viewer">לצפייה</a>
+        </article>
+        <article class="product">
+          <div class="cover c4"><span class="cv-brand">✦ חומרים מאירים</span><span class="cv-label"><b>דפי עבודה</b><small>שבועיים</small></span><span class="cv-foot">חוברת מאוירת</span></div>
+          <h3>דפי עבודה שבועיים</h3>
+          <p class="meta">מתעדכן כל שבוע</p>
+          <a class="more" href="students.html">לפרטים נוספים</a>
+          <a class="btn" href="students.html#viewer">לצפייה</a>
+        </article>
       </div>
     </section>
 
-    <section class="wrap">
-      <h2 class="section-title">מה תמצאו כאן</h2>
-      <div class="cards">
-        <a class="card" href="students.html"><span class="icon">✎</span><h3>חומרים לתלמידים</h3><p>דפי עבודה וחוברות מאוירות, לצפייה בתוך האתר.</p></a>
-        <a class="card" href="parasha.html"><span class="icon">❖</span><h3>פרשת השבוע</h3><p>סרטון קצר לכל פרשה, לצפייה בכיתה ובבית.</p></a>
-        <a class="card" href="teachers.html"><span class="icon">◇</span><h3>למורים</h3><p>מערכי שיעור, הנחיות וחומרי עבודה למורה.</p></a>
-        <a class="card" href="extras.html"><span class="icon">✦</span><h3>תוספות</h3><p>משחקים, כרטיסיות והפתעות קטנות.</p></a>
-      </div>
-    </section>
-
-    <section class="wrap note">
-      <!-- עריכה: הסבר על הגישה -->
-      <h2>הגישה חינמית, אישית ושמורה</h2>
-      <p>כדי שהחומרים ישמשו את מי שהם נועדו לו, הצפייה בהם היא בכניסה אישית או ברישיון לבית ספר או לכיתה.</p>
-      <a class="link" href="access.html">לבקשת גישה ←</a>
+    <section class="wrap duo">
+      <a class="tile navy" href="teachers.html">
+        <small>אזור מורים</small>
+        <h2>מערכי שיעור, מדריכים והפעלות</h2>
+        <p>כניסה אישית למורים מאושרים, או דרך מנוי בית הספר.</p>
+        <span class="btn light">כניסת מורים ‹</span>
+      </a>
+      <a class="tile mint" href="access.html#plans">
+        <small>לבתי ספר ולכיתות</small>
+        <h2>מנוי לפי מספר מקומות</h2>
+        <p>בית הספר רוכש מקומות, וכל תלמיד ומורה נכנסים בקוד אישי.</p>
+        <span class="btn">למסלולים ‹</span>
+      </a>
     </section>
   </main>
 
   <footer class="site-footer">
-    <div class="wrap">
-      <p>© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש אישי או כיתתי מורשה בלבד.</p>
-      <p class="muted">טיוטה ראשונה · טקסטים לדוגמה</p>
+    <div class="wrap foot">
+      <div>
+        <a class="logo" href="index.html"><span class="spark" aria-hidden="true">✦</span>חומרים מאירים</a>
+        <p>חומרי לימוד מאוירים מאת מאיר.</p>
+      </div>
+      <div class="foot-links">
+        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="contact.html">צור קשר</a>
+      </div>
     </div>
+    <div class="wrap fine">© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש מורשה בלבד · טיוטה, טקסטים לדוגמה</div>
   </footer>
   <script src="assets/main.js"></script>
 </body>

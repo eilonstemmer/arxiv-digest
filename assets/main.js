@@ -33,3 +33,19 @@ document.querySelectorAll(".viewer").forEach((v) => {
   );
   v.addEventListener("contextmenu", (e) => e.preventDefault());
 });
+
+// Seat calculator (mock prices).
+const seats = document.getElementById("seats");
+const teachers = document.getElementById("teachers");
+const total = document.getElementById("seat-total");
+const calc = () => (total.textContent = (+seats.value || 0) + (+teachers.value || 0));
+seats?.addEventListener("input", calc);
+teachers?.addEventListener("input", calc);
+
+// Filter pills: visual toggle only.
+document.querySelectorAll(".pill").forEach((p) =>
+  p.addEventListener("click", () => {
+    document.querySelectorAll(".pill").forEach((x) => x.classList.remove("on"));
+    p.classList.add("on");
+  })
+);
