@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>גישה · חומרים מאוירים של מאיר</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="index.html"><span class="mark" aria-hidden="true">מ</span>חומרים מאוירים של מאיר</a>
+      <button class="menu-btn" aria-expanded="false" aria-controls="nav">תפריט</button>
+      <nav id="nav" class="nav">
+        <a href="index.html">בית</a>
+        <a href="students.html">חומרים לתלמידים</a>
+        <a href="parasha.html">פרשת השבוע</a>
+        <a href="teachers.html">למורים</a>
+        <a href="extras.html">תוספות</a>
+        <a href="print.html">חומרים מודפסים</a>
+        <a href="contact.html">צור קשר</a>
+        <a class="btn small" href="access.html">כניסה</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-head wrap">
+      <!-- עריכה: כותרת ופתיח -->
+      <p class="kicker">גישה</p>
+      <h1>כניסה ובקשת גישה</h1>
+      <p class="lead">הגישה לחומרים חינמית, אך אישית: בכניסה פרטית או ברישיון למקומות ישיבה לבית ספר או לכיתה. כך החומרים נשמרים לשימוש שלשמו נועדו.</p>
+    </section>
+
+    <section class="wrap two">
+      <form class="panel" onsubmit="return mock(this)">
+        <h2>כניסה</h2>
+        <label>דוא״ל<input type="email" required autocomplete="email"></label>
+        <label>סיסמה<input type="password" required autocomplete="current-password"></label>
+        <button class="btn" type="submit">כניסה</button>
+        <p class="muted small">טיוטה בלבד · אין עדיין התחברות אמיתית.</p>
+      </form>
+
+      <form class="panel" onsubmit="return mock(this)">
+        <h2>בקשת גישה</h2>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="type" value="personal" checked> אישי</label>
+          <label><input type="radio" name="type" value="class"> כיתה</label>
+          <label><input type="radio" name="type" value="school"> בית ספר</label>
+        </div>
+        <label>שם מלא<input required autocomplete="name"></label>
+        <label>דוא״ל<input type="email" required autocomplete="email"></label>
+        <label class="org">שם המוסד<input></label>
+        <label class="seats">מספר מקומות<input type="number" min="1" value="30"></label>
+        <button class="btn" type="submit">שליחת בקשה</button>
+      </form>
+    </section>
+
+    <section class="wrap">
+      <h2 class="section-title">איך בית ספר או כיתה מקבלים מקומות</h2>
+      <!-- עריכה: תהליך הרישיון -->
+      <ol class="steps">
+        <li><b>בקשה</b><span>המורה או הרכז ממלאים בקשה עם מספר המקומות.</span></li>
+        <li><b>אישור</b><span>מאיר מאשר ושולח קוד כיתה.</span></li>
+        <li><b>הצטרפות</b><span>כל תלמיד נכנס עם הקוד ותופס מקום אחד.</span></li>
+      </ol>
+      <div class="seats-mock">
+        <div class="seats-head"><strong>כיתה ג׳2 · בית ספר לדוגמה</strong><span>18 מתוך 30 מקומות בשימוש</span></div>
+        <div class="meter"><span style="width:60%"></span></div>
+        <p class="muted small">קוד כיתה: <code>MEIR-3B2</code></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש אישי או כיתתי מורשה בלבד.</p>
+      <p class="muted">טיוטה ראשונה · טקסטים לדוגמה</p>
+    </div>
+  </footer>
+  <script src="assets/main.js"></script>
+</body>
+</html>
