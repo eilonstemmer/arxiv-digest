@@ -333,3 +333,13 @@ body.no-scroll { overflow: hidden; }
 .viewer .start:not([hidden]) { display: grid; place-content: center; gap: 12px; text-align: center; position: absolute; inset: 0; z-index: 4; background: rgba(31,42,58,.55); color: #fff; }
 .btn.big { font-size: 1.4rem; padding: 18px 36px; }
 .card-project { display: block; text-align: center; font-weight: 700; font-size: .9rem; margin-top: 2px; }
+/* ---------- admin: bulk edit ---------- */
+.bulk:not([hidden]) { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 12px 18px; background: var(--navy); color: #fff; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.25); max-width: calc(100vw - 24px); }
+#product-table { overflow-x: auto; padding-bottom: 80px; }
+.file-btn { display: inline-block; padding: 5px 12px; border: 1.5px solid var(--navy); border-radius: 99px; font-size: .85rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.file-btn input { display: none; }
+.bulk select, .bulk .mini { font: inherit; padding: 6px 10px; border-radius: 8px; border: 0; }
+.bulk .linkish { color: #fff; text-decoration: underline; }
+.tbl tr.picked td { background: #fff8e6; }
+.bulk .btn { background: #f6c453; color: var(--navy); border-color: #f6c453; }

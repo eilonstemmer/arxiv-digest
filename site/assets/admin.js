@@ -37,14 +37,67 @@ document.addEventListener("me-ready", async () => {
 
     async products() {
       const ps = await api("/admin/products");
-      $("#product-table").innerHTML = table(["שם", "סוג", "כיתות", "עמודים", "דיגיטלי ₪", "מודפס ₪", "במנוי", "מפורסם", "קובץ חדש", ""], ps.map((p) =>
-        `<tr data-id="${p.id}"><td><a href="viewer.html?id=${p.id}">${esc(p.title)} ${esc(p.subtitle)}</a></td><td>${kindName[p.kind] || p.kind}</td><td>${esc(p.grades)}</td><td>${p.pages}</td>
+      $("#product-table").innerHTML = `<div class="bulk" id="bulk" hidden>
+          <b>נבחרו <span id="bulk-n">0</span></b>
+          <select id="bulk-action">
+            <option value="">בחרו פעולה…</option>
+            <option value="publish">פרסום באתר</option>
+            <option value="unpublish">הסתרה מהאתר</option>
+            <option value="sub_on">הכללה במנוי</option>
+            <option value="sub_off">הוצאה מהמנוי</option>
+            <option value="price">קביעת מחיר דיגיטלי</option>
+            <option value="print_price">קביעת מחיר מודפס</option>
+            <option value="no_print">ביטול גרסה מודפסת</option>
+            <option value="delete">מחיקה</option>
+          </select>
+          <input id="bulk-value" class="mini" type="number" min="0" placeholder="₪" hidden>
+          <button class="btn small-btn" id="bulk-apply">החלה</button>
+          <button class="linkish" id="bulk-clear">ניקוי בחירה</button>
+        </div>` +
+        table(['<input type="checkbox" id="sel-all" aria-label="בחירת הכל">', "שם", "סוג", "כיתות", "עמודים", "דיגיטלי ₪", "מודפס ₪", "במנוי", "מפורסם", "קובץ", ""], ps.map((p) =>
+        `<tr data-id="${p.id}"><td><input type="checkbox" class="sel" value="${p.id}" aria-label="בחירה"></td><td><a href="viewer.html?id=${p.id}">${esc(p.title)} ${esc(p.subtitle)}</a></td><td>${kindName[p.kind] || p.kind}</td><td>${esc(p.grades)}</td><td>${p.pages}</td>
         <td><input class="mini" data-f="price" type="number" min="0" value="${p.price}"></td>
         <td><input class="mini" data-f="print_price" type="number" min="0" value="${p.print_price ?? ""}" placeholder="אין"></td>
         <td><input type="checkbox" data-f="in_sub" ${p.in_sub ? "checked" : ""}></td>
         <td><input type="checkbox" data-f="published" ${p.published ? "checked" : ""}></td>
-        <td><input type="file" class="mini-file" accept=".pdf,image/*"></td>
+        <td><label class="file-btn">החלפת קובץ<input type="file" class="mini-file" accept=".pdf,image/*"></label></td>
         <td class="act"><button class="no" data-remove="${p.id}" data-buyers="${p.buyers}" data-name="${esc(p.title)} ${esc(p.subtitle)}">מחיקה</button></td></tr>`));
+      // --- bulk selection ---
+      const picked = () => $$("#product-table .sel:checked").map((c) => +c.value);
+      const sync = () => {
+        const n = picked().length, all = $$("#product-table .sel");
+        $("#bulk").hidden = !n;
+        $("#bulk-n").textContent = n;
+        $("#sel-all").checked = n > 0 && n === all.length;
+        $("#sel-all").indeterminate = n > 0 && n < all.length;
+        all.forEach((c) => c.closest("tr").classList.toggle("picked", c.checked));
+      };
+      $("#sel-all").addEventListener("change", (e) => { $$("#product-table .sel").forEach((c) => (c.checked = e.target.checked)); sync(); });
+      $$("#product-table .sel").forEach((c) => c.addEventListener("change", sync));
+      $("#bulk-clear").addEventListener("click", () => { $$("#product-table .sel").forEach((c) => (c.checked = false)); sync(); });
+      $("#bulk-action").addEventListener("change", (e) => {
+        const needsValue = ["price", "print_price"].includes(e.target.value);
+        $("#bulk-value").hidden = !needsValue;
+        if (needsValue) $("#bulk-value").focus();
+      });
+      $("#bulk-apply").addEventListener("click", async () => {
+        const ids = picked(), action = $("#bulk-action").value, val = $("#bulk-value").value;
+        if (!action) return alert("בחרו פעולה");
+        const changes = { publish: { published: 1 }, unpublish: { published: 0 }, sub_on: { in_sub: 1 }, sub_off: { in_sub: 0 },
+          no_print: { print_price: null }, price: { price: +val }, print_price: { print_price: +val } }[action];
+        if (["price", "print_price"].includes(action) && (val === "" || +val < 0)) return alert("הזינו מחיר");
+        if (action === "delete") {
+          const buyers = ps.filter((p) => ids.includes(p.id)).reduce((s, p) => s + p.buyers, 0);
+          if (!confirm(`למחוק ${ids.length} מוצרים לצמיתות?\n` + (buyers ? `${buyers} רכישות יאבדו גישה. כדי רק להסתיר, בחרו "הסתרה מהאתר".` : "לא ניתן לשחזר."))) return;
+        }
+        $("#bulk-apply").disabled = true;
+        for (const id of ids) {
+          if (action === "delete") await api("/admin/products/" + id, { method: "DELETE" });
+          else await api("/admin/products/" + id, { method: "PATCH", json: changes });
+        }
+        tabs.products();
+      });
+
       $$("#product-table [data-remove]").forEach((b) => b.addEventListener("click", async () => {
         const buyers = +b.dataset.buyers;
         const msg = `למחוק את "${b.dataset.name}" לצמיתות?\n` +

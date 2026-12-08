@@ -33,7 +33,7 @@ def page(file, title, body, scripts=()):
 </head>
 <body data-page="{file.removesuffix('.html')}">
   <!-- עריכה: הודעה עליונה -->
-  <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למקום לשנה · גישה מיידית · <u>להצטרפות</u> ‹‹</a>
+  <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למורה לשנה · גישה מיידית · <u>להצטרפות</u> ‹‹</a>
 
   <header class="topbar">
     <div class="wrap bar">
@@ -125,7 +125,7 @@ PAGES["index.html"] = ("בית", f"""    <section class="hero">
       </a>
       <a class="tile mint" href="access.html">
         <small>לבתי ספר ולכיתות</small>
-        <h2><span data-seat-price>₪100</span> למקום לשנה</h2>
+        <h2><span data-seat-price>₪100</span> למורה לשנה</h2>
         <p>כל החוברות, הסרטונים ואזור המורים. גישה מיידית.</p>
         <span class="btn">להצטרפות ‹</span>
       </a>
@@ -234,7 +234,7 @@ PAGES["access.html"] = ("מנוי וחשבון", head("מנוי וחשבון", "
         <div class="plan featured">
           <span class="badge-dot">מומלץ</span>
           <h3>מנוי בית ספר / כיתה</h3>
-          <p class="price"><span data-seat-price>₪100</span> <small>למקום / לשנה</small></p>
+          <p class="price"><span data-seat-price>₪100</span> <small>למורה / לשנה</small></p>
           <ul><li>כל החוברות, הסרטונים והתוספות</li><li>אזור מורים לצוות</li><li>הקרנה בכיתה</li><li>מינימום <span data-min-seats>3</span> מקומות</li></ul>
         </div>
       </div>
@@ -401,7 +401,7 @@ PAGES["admin.html"] = ("ניהול", """    <section class="admin-head">
 
         <div class="tab-panel" id="videos" hidden>
           <form class="settings" id="settings-form">
-            <label>מחיר למקום לשנה (₪)<input name="seat_price" type="number" min="1"></label>
+            <label>מחיר למורה לשנה (₪)<input name="seat_price" type="number" min="1"></label>
             <label>מינימום מקומות<input name="min_seats" type="number" min="1"></label>
             <button class="btn" type="submit">שמירה</button>
           </form>
