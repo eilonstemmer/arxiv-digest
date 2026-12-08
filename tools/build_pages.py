@@ -283,6 +283,42 @@ PAGES["pay.html"] = ("תשלום", """    <section class="wrap block">
       <div class="panel narrow" id="pay-box"><p class="muted">טוען…</p></div>
     </section>""")
 
+PAGES["account.html"] = ("הגדרות חשבון", """    <section class="wrap block settings-page" id="settings" hidden>
+      <h1>הגדרות חשבון</h1>
+      <div class="settings-grid">
+        <form class="panel" id="profile-form">
+          <h2>פרטים אישיים</h2>
+          <label>שם מלא<input name="name" required minlength="2" maxlength="80" autocomplete="name"></label>
+          <label>דוא״ל<input name="email" type="email" required dir="ltr" autocomplete="email"></label>
+          <label id="email-pw" hidden>סיסמה נוכחית (לאישור שינוי הדוא״ל)<input name="current_password" type="password" dir="ltr" autocomplete="current-password"></label>
+          <button class="btn" type="submit">שמירה</button>
+          <p class="form-msg"></p>
+        </form>
+        <form class="panel" id="password-form">
+          <h2>שינוי סיסמה</h2>
+          <label>סיסמה נוכחית<input name="current_password" type="password" required dir="ltr" autocomplete="current-password"></label>
+          <label>סיסמה חדשה (8 תווים לפחות)<input name="new_password" type="password" required minlength="8" dir="ltr" autocomplete="new-password"></label>
+          <button class="btn" type="submit">עדכון סיסמה</button>
+          <p class="form-msg"></p>
+        </form>
+      </div>
+      <div class="panel" id="sub-panel"><h2>המנוי שלי</h2><div id="sub-body"></div></div>
+      <div class="panel" id="purchases-panel"><h2>הרכישות שלי</h2><div id="purchases-body"></div></div>
+      <div class="panel danger-zone">
+        <h2>יציאה ומחיקה</h2>
+        <p class="actions"><button class="btn ghost" id="logout-btn">יציאה מהחשבון</button></p>
+        <details>
+          <summary>מחיקת החשבון</summary>
+          <form id="delete-form" class="inline">
+            <p class="muted small">הפרטים האישיים נמחקים והגישה לכל הרכישות מסתיימת. לא ניתן לשחזר.</p>
+            <label>סיסמה לאישור<input name="password" type="password" required dir="ltr" autocomplete="current-password"></label>
+            <button class="btn danger" type="submit">מחיקת החשבון לצמיתות</button>
+            <p class="form-msg"></p>
+          </form>
+        </details>
+      </div>
+    </section>""")
+
 PAGES["reset.html"] = ("סיסמה חדשה", """    <section class="wrap block">
       <form class="panel narrow" id="reset-form">
         <h2>בחירת סיסמה חדשה</h2>

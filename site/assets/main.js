@@ -45,7 +45,7 @@ menuBtn?.addEventListener("click", () => menuBtn.setAttribute("aria-expanded", n
 
 async function loadMe() {
   try { ME = await api("/me"); } catch { ME = { user: null }; }
-  if (ME.user) $("#acct-name").textContent = ME.user.name.split(" ")[0];
+  if (ME.user) { $("#acct-name").textContent = ME.user.name.split(" ")[0]; $("#acct-link").href = "account.html"; }
   return ME;
 }
 
@@ -135,7 +135,7 @@ const pages = {
           <div class="meter"><span style="width:${Math.min(100, (s.used / s.seats) * 100)}%"></span></div>
           <p class="muted small">שלחו לתלמידים את קוד התלמידים, ואת קוד המורים רק למורים. כשכל המקומות תפוסים, הרשמה נוספת נחסמת.</p>
           <form id="seats-form" class="inline"><label>הוספת מקומות<input name="seats" type="number" min="1" value="5"></label><button class="btn">לתשלום</button><span class="form-msg"></span></form></div>` : ""}
-        <p class="actions">${u.role === "admin" ? '<a class="btn" href="admin.html">לאזור הניהול</a>' : ""}<button class="btn ghost" id="logout">יציאה</button></p>`;
+        <p class="actions"><a class="btn" href="account.html">⚙ הגדרות חשבון</a>${u.role === "admin" ? '<a class="btn" href="admin.html">לאזור הניהול</a>' : ""}<button class="btn ghost" id="logout">יציאה</button></p>`;
       $("#logout").onclick = async () => { await api("/logout", { method: "POST" }); location.reload(); };
       $("#seats-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -198,6 +198,122 @@ const pages = {
     });
   },
 
+  async account() {
+    if (!loggedIn()) return goLogin();
+    $("#settings").hidden = false;
+    const roles = { admin: "מנהל", coordinator: "רכז מנוי", teacher: "מורה", student: "תלמיד", member: "חשבון אישי" };
+
+    // --- profile ---
+    const pf = $("#profile-form");
+    const fillProfile = () => { pf.name.value = ME.user.name; pf.email.value = ME.user.email; $("#email-pw").hidden = true; };
+    fillProfile();
+    pf.email.addEventListener("input", () => ($("#email-pw").hidden = pf.email.value.trim().toLowerCase() === ME.user.email));
+    pf.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const d = formData(pf), body = { name: d.name };
+      if (d.email.trim().toLowerCase() !== ME.user.email) Object.assign(body, { email: d.email, current_password: d.current_password });
+      try {
+        ME = await api("/me", { method: "PATCH", json: body });
+        $("#acct-name").textContent = ME.user.name.split(" ")[0];
+        fillProfile(); pf.current_password.value = "";
+        say(pf, "נשמר", true);
+      } catch (err) { say(pf, err.message); }
+    });
+
+    // --- password ---
+    const pw = $("#password-form");
+    pw.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try { await api("/me/password", { json: formData(pw) }); pw.reset(); say(pw, "הסיסמה עודכנה", true); }
+      catch (err) { say(pw, err.message); }
+    });
+
+    // --- subscription ---
+    async function renderSub() {
+      const u = ME.user, s = ME.school, body = $("#sub-body");
+      if (u.role === "admin") { body.innerHTML = '<p class="muted">חשבון ניהול. <a href="admin.html">לאזור הניהול</a></p>'; return; }
+      if (!s) {
+        body.innerHTML = `<p>אין מנוי פעיל לחשבון זה.</p>
+          <form id="join-form" class="inline"><label>הצטרפות עם קוד בית ספר<input name="code" dir="ltr" placeholder="MEIR-XXXXXXXX" required></label>
+          <button class="btn">הצטרפות</button><span class="form-msg"></span></form>
+          <p class="small">רוצים מנוי לבית הספר? <a href="access.html#plans">לרכישת מנוי</a></p>`;
+        $("#join-form").addEventListener("submit", async (e) => {
+          e.preventDefault();
+          try { ME = await api("/me/join", { json: formData(e.target) }); renderSub(); } catch (err) { say(e.target, err.message); }
+        });
+        return;
+      }
+      const head = `<p><b>${esc(s.name)}</b> · ${roles[u.role]} · בתוקף עד ${esc(s.expires)}${s.active ? "" : " · <b class='err'>פג תוקף</b>"}</p>`;
+      if (u.role !== "coordinator") {
+        body.innerHTML = head + `<button class="btn ghost" id="leave-btn">יציאה מהמנוי</button>`;
+        $("#leave-btn").onclick = async () => {
+          if (!confirm("לצאת מהמנוי של בית הספר? הגישה לחומרי המנוי תיפסק.")) return;
+          ME = await api("/me/leave", { method: "POST" }); renderSub();
+        };
+        return;
+      }
+      const members = await api("/school/members");
+      body.innerHTML = head + `
+        <div class="seats-mock"><div class="seats-head"><strong>קוד לתלמידים: <code>${esc(s.code)}</code><br>קוד למורים: <code>${esc(s.teacher_code)}</code></strong>
+          <span>${s.used} מתוך ${s.seats} מקומות בשימוש</span></div>
+          <div class="meter"><span style="width:${Math.min(100, (s.used / s.seats) * 100)}%"></span></div>
+          <p class="muted small">שלחו לתלמידים את קוד התלמידים, ואת קוד המורים רק למורים.
+            <button class="linkish" id="new-codes-btn">הקוד דלף? יצירת קודים חדשים</button></p>
+          <form id="seats-form" class="inline"><label>הוספת מקומות<input name="seats" type="number" min="1" value="5"></label><button class="btn">לתשלום</button><span class="form-msg"></span></form></div>
+        <h3>משתמשים במנוי (${members.length})</h3>
+        <table class="tbl"><thead><tr><th>שם</th><th>דוא״ל</th><th>תפקיד</th><th></th></tr></thead><tbody>
+        ${members.map((m) => `<tr><td>${esc(m.name)}</td><td dir="ltr">${esc(m.email)}</td><td>${roles[m.role] || ""}</td>
+          <td class="act">${m.id === u.id ? "" : `<button class="no" data-kick="${m.id}" data-name="${esc(m.name)}">הסרה</button>`}</td></tr>`).join("")}
+        </tbody></table>
+        <details class="cancel-sub"><summary>ביטול המנוי</summary>
+          <form id="cancel-form" class="inline"><p class="muted small">הגישה של כל המשתמשים במנוי תיפסק מיד. לבקשת החזר לפי תנאי השימוש, פנו אלינו.</p>
+          <label>סיסמה לאישור<input name="password" type="password" required dir="ltr" autocomplete="current-password"></label>
+          <button class="btn danger">ביטול המנוי</button><span class="form-msg"></span></form></details>`;
+      $("#seats-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { await checkout({ kind: "seats", seats: +formData(e.target).seats }); } catch (err) { say(e.target, err.message); }
+      });
+      $("#new-codes-btn").onclick = async () => {
+        if (!confirm("ליצור קודים חדשים? הקודים הישנים יפסיקו לעבוד. מי שכבר הצטרף נשאר.")) return;
+        ME = await api("/school/codes", { method: "POST" }); renderSub();
+      };
+      $$("[data-kick]").forEach((b) => b.addEventListener("click", async () => {
+        if (!confirm(`להסיר את ${b.dataset.name} מהמנוי? המקום יתפנה.`)) return;
+        await api("/school/members/" + b.dataset.kick, { method: "DELETE" });
+        ME = await api("/me"); renderSub();
+      }));
+      $("#cancel-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!confirm("לבטל את המנוי? כל המשתמשים יאבדו גישה מיד.")) return;
+        try { ME = await api("/school/cancel", { json: formData(e.target) }); renderSub(); } catch (err) { say(e.target, err.message); }
+      });
+    }
+    renderSub();
+
+    // --- purchases ---
+    const orders = await api("/me/purchases");
+    const kindName = { digital: "גישה דיגיטלית", print: "חוברת מודפסת", subscription: "מנוי בית ספר", seats: "מקומות נוספים" };
+    const status = { paid: "שולם", shipped: "נשלח" };
+    $("#purchases-body").innerHTML = orders.length
+      ? `<table class="tbl"><thead><tr><th>תאריך</th><th>מה</th><th>סכום</th><th>סטטוס</th><th></th></tr></thead><tbody>
+        ${orders.map((o) => `<tr><td>${esc((o.created || "").slice(0, 10))}</td>
+          <td>${kindName[o.kind]}${o.payload.title ? ": " + esc(o.payload.title) : ""}${o.payload.qty ? " × " + o.payload.qty : ""}${o.payload.seats ? ` · ${o.payload.seats} מקומות` : ""}</td>
+          <td>${nis(o.amount)}${o.coupon ? ` <span class="muted small">(${esc(o.coupon)})</span>` : ""}</td>
+          <td>${o.kind === "print" ? status[o.status] || "" : "שולם"}</td>
+          <td>${o.kind === "digital" ? `<a href="viewer.html?id=${o.payload.product_id}&project=1">הקרנה</a>` : ""}</td></tr>`).join("")}
+        </tbody></table>`
+      : '<p class="muted">אין עדיין רכישות. <a href="students.html">לחוברות</a></p>';
+
+    // --- logout / delete ---
+    $("#logout-btn").onclick = async () => { await api("/logout", { method: "POST" }); location.href = "index.html"; };
+    $("#delete-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!confirm("למחוק את החשבון לצמיתות?")) return;
+      try { await api("/me", { method: "DELETE", json: formData(e.target) }); location.href = "index.html"; }
+      catch (err) { say(e.target, err.message); }
+    });
+  },
+
   async reset() {
     const form = $("#reset-form");
     const token = new URLSearchParams(location.search).get("t") || "";
@@ -205,7 +321,7 @@ const pages = {
       e.preventDefault();
       try {
         await api("/reset", { json: { token, password: form.password.value } });
-        location.href = "access.html#account";
+        location.href = "account.html";
       } catch (err) { say(form, err.message); }
     });
   },
@@ -221,7 +337,7 @@ const pages = {
     const after = () => {
       if (o.kind === "digital") location.href = "viewer.html?id=" + o.payload.product_id;
       else if (o.kind === "print") box.innerHTML = '<h2>תודה! ההזמנה התקבלה</h2><p>החוברות יישלחו אליכם תוך כ־10 ימי עסקים.</p><a class="btn" href="students.html">חזרה לחוברות</a>';
-      else location.href = "access.html#account";
+      else location.href = "account.html";
     };
     if (o.status !== "pending") return after();
 

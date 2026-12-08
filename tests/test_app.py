@@ -240,3 +240,80 @@ def test_coupons(mod):
     used = {c["code"]: c["used"] for c in a.get("/api/admin/coupons").json()}
     assert used[codes[0]] == 1 and used["FREE100"] == 1
     assert u.get(f"/api/orders/{o2['order_id']}").json()["payment_frame"] is None  # no frame without provider
+
+
+def login(c, email, pw="password1"):
+    assert c.post("/api/login", json={"email": email, "password": pw}).status_code == 200
+
+
+def test_account_settings(mod):
+    c = client(mod)
+    reg(c, "me@example.com")
+    assert c.patch("/api/me", json={"name": "שם חדש"}).json()["user"]["name"] == "שם חדש"
+    assert c.patch("/api/me", json={"email": "new@example.com"}).status_code == 400  # needs password
+    assert c.patch("/api/me", json={"email": "new@example.com", "current_password": "password1"}).json()["user"]["email"] == "new@example.com"
+    assert c.post("/api/me/password", json={"current_password": "wrong-pass", "new_password": "newpass123"}).status_code == 400
+    assert c.post("/api/me/password", json={"current_password": "password1", "new_password": "newpass123"}).status_code == 200
+    login(TestClient(mod.app), "new@example.com", "newpass123")
+    login(c, "new@example.com", "newpass123")
+    # join the demo school after signup, then leave
+    assert c.post("/api/me/join", json={"code": "meir-demo"}).json()["user"]["role"] == "student"
+    assert c.post("/api/me/join", json={"code": "MEIR-DEMO"}).status_code == 400  # already in
+    assert c.post("/api/me/leave").json()["user"]["role"] == "member"
+    assert c.post("/api/me/join", json={"code": "MEIR-T-DEMO"}).json()["user"]["role"] == "teacher"
+    c.post("/api/me/leave")
+    pay(c, {"kind": "digital", "product_id": c.get("/api/products").json()[0]["id"]})
+    assert len(c.get("/api/me/purchases").json()) == 1
+
+
+def test_coordinator_settings_and_cancel(mod):
+    co = client(mod)
+    reg(co, "co@example.com")
+    pay(co, {"kind": "subscription", "seats": 3, "school_name": "בית ספר"})
+    old = co.get("/api/me").json()["school"]
+    s = TestClient(mod.app)
+    reg(s, "st@example.com", old["code"])
+    members = co.get("/api/school/members").json()
+    assert {m["email"] for m in members} == {"co@example.com", "st@example.com"}
+    assert s.get("/api/school/members").status_code == 403  # students can't manage
+    sid = next(m["id"] for m in members if m["email"] == "st@example.com")
+    assert co.delete(f"/api/school/members/{sid}").status_code == 200
+    assert co.get("/api/me").json()["school"]["used"] == 1
+    new = co.post("/api/school/codes").json()["school"]
+    assert new["code"] != old["code"] and new["teacher_code"] != old["teacher_code"]
+    assert TestClient(mod.app).post("/api/register", json={"email": "x9@example.com", "name": "xx", "password": "password1",
+                                                           "code": old["code"]}).status_code == 400  # old code dead
+    assert co.post("/api/me/leave").status_code == 400  # coordinator can't just leave
+    assert co.post("/api/school/cancel", json={"password": "wrong"}).status_code == 400
+    me = co.post("/api/school/cancel", json={"password": "password1"}).json()
+    assert me["school"] is None and me["user"]["role"] == "member"
+
+
+def test_delete_account(mod):
+    c = client(mod)
+    reg(c, "bye@example.com")
+    pay(c, {"kind": "print", "product_id": 1, "qty": 1, "shipping": {"name": "aa bb", "phone": "0501234567",
+                                                                      "address": "הרצל 1", "city": "חיפה"}})
+    assert c.request("DELETE", "/api/me", json={"password": "wrong"}).status_code == 400
+    assert c.request("DELETE", "/api/me", json={"password": "password1"}).status_code == 200
+    assert TestClient(mod.app).post("/api/login", json={"email": "bye@example.com", "password": "password1"}).status_code == 401
+    a = TestClient(mod.app)
+    login(a, "admin@example.com", "admin-pass-123")
+    o = a.get("/api/admin/orders?kind=print").json()[0]
+    assert o["payload"]["shipping"]["city"] == "חיפה"  # unshipped order keeps its address
+    assert "bye@example.com" not in str(a.get("/api/admin/users").json())
+
+
+def test_admin_delete_user_and_school(mod):
+    a = client(mod)
+    login(a, "admin@example.com", "admin-pass-123")
+    u = TestClient(mod.app)
+    reg(u, "spam@example.com", "MEIR-DEMO")
+    uid = next(x["id"] for x in a.get("/api/admin/users").json() if x["email"] == "spam@example.com")
+    sid = next(s["id"] for s in a.get("/api/admin/schools").json() if s["code"] == "MEIR-DEMO")
+    assert a.delete(f"/api/admin/schools/{sid}").status_code == 200
+    assert u.get("/api/me").json()["user"]["role"] == "member"
+    assert a.delete(f"/api/admin/users/{uid}").status_code == 200
+    assert all(x["email"] != "spam@example.com" for x in a.get("/api/admin/users").json())
+    me = next(x["id"] for x in a.get("/api/admin/users").json() if x["email"] == "admin@example.com")
+    assert a.delete(f"/api/admin/users/{me}").status_code == 400

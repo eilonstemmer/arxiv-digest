@@ -398,6 +398,165 @@ def logout(request: Request, resp: Response, con=Depends(db)):
     return {"ok": True}
 
 
+# ---------- account settings ----------
+
+class ProfileIn(BaseModel):
+    name: str | None = Field(None, min_length=2, max_length=80)
+    email: EmailStr | None = None
+    current_password: str | None = None  # required to change the email
+
+
+class PasswordIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+class ConfirmIn(BaseModel):
+    password: str
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=3, max_length=40)
+
+
+def check_password(user: sqlite3.Row, pw: str | None) -> None:
+    if not pw or not check_pw(pw, user["pw"]):
+        raise HTTPException(400, "הסיסמה הנוכחית שגויה")
+
+
+def reload_user(con: sqlite3.Connection, uid: int) -> sqlite3.Row:
+    return con.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+
+
+def require_coordinator(user: sqlite3.Row = Depends(require_user), con=Depends(db)) -> sqlite3.Row:
+    if user["role"] != "coordinator" or user["school_id"] is None:
+        raise HTTPException(403, "רק רכז המנוי יכול לבצע פעולה זו")
+    return user
+
+
+@app.patch("/api/me")
+def update_me(body: ProfileIn, con=Depends(db), user=Depends(require_user)):
+    if body.name is not None:
+        con.execute("UPDATE users SET name = ? WHERE id = ?", (body.name.strip(), user["id"]))
+    if body.email is not None and body.email.lower() != user["email"]:
+        check_password(user, body.current_password)
+        email = body.email.lower()
+        if con.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
+            raise HTTPException(409, "כתובת הדוא״ל כבר רשומה")
+        con.execute("UPDATE users SET email = ? WHERE id = ?", (email, user["id"]))
+    return me_json(con, reload_user(con, user["id"]))
+
+
+@app.post("/api/me/password")
+def change_password(body: PasswordIn, request: Request, resp: Response, con=Depends(db), user=Depends(require_user)):
+    check_password(user, body.current_password)
+    con.execute("UPDATE users SET pw = ? WHERE id = ?", (hash_pw(body.new_password), user["id"]))
+    con.execute("DELETE FROM resets WHERE user_id = ?", (user["id"],))
+    start_session(con, resp, user["id"])  # new session; any other device is logged out
+    return {"ok": True}
+
+
+@app.get("/api/me/purchases")
+def my_purchases(con=Depends(db), user=Depends(require_user)):
+    orders = con.execute("SELECT * FROM orders WHERE user_id = ? AND status != 'pending' ORDER BY id DESC",
+                         (user["id"],)).fetchall()
+    return [{"id": o["id"], "kind": o["kind"], "status": o["status"], "amount": o["amount"],
+             "coupon": o["coupon"], "created": o["created"], "payload": json.loads(o["payload"])} for o in orders]
+
+
+@app.post("/api/me/join")
+def join_school(body: CodeIn, con=Depends(db), user=Depends(require_user)):
+    """Join a school subscription after signup, with the student or teacher code."""
+    if user["school_id"] is not None:
+        raise HTTPException(400, "החשבון כבר משויך למנוי")
+    if user["role"] == "admin":
+        raise HTTPException(400, "חשבון ניהול לא מצטרף למנוי")
+    code = body.code.strip().upper()
+    school = con.execute("SELECT * FROM schools WHERE code = ? OR teacher_code = ?", (code, code)).fetchone()
+    if not school or school["expires"] < today():
+        raise HTTPException(400, "קוד בית ספר לא תקין או שפג תוקפו")
+    if seats_used(con, school["id"]) >= school["seats"]:
+        raise HTTPException(400, "כל המקומות במנוי תפוסים. יש לפנות לרכז בית הספר.")
+    role = "teacher" if code == school["teacher_code"] else "student"
+    con.execute("UPDATE users SET school_id = ?, role = ? WHERE id = ?", (school["id"], role, user["id"]))
+    return me_json(con, reload_user(con, user["id"]))
+
+
+@app.post("/api/me/leave")
+def leave_school(con=Depends(db), user=Depends(require_user)):
+    if user["school_id"] is None:
+        raise HTTPException(400, "החשבון לא משויך למנוי")
+    if user["role"] == "coordinator":
+        raise HTTPException(400, "רכז המנוי לא יכול לעזוב. אפשר לבטל את המנוי.")
+    con.execute("UPDATE users SET school_id = NULL, role = 'member' WHERE id = ?", (user["id"],))
+    return me_json(con, reload_user(con, user["id"]))
+
+
+@app.get("/api/school/members")
+def school_members(con=Depends(db), user=Depends(require_coordinator)):
+    rows = con.execute("SELECT id, name, email, role, created FROM users WHERE school_id = ? ORDER BY role, name",
+                       (user["school_id"],)).fetchall()
+    return [dict(r) for r in rows]
+
+
+@app.delete("/api/school/members/{uid}")
+def remove_member(uid: int, con=Depends(db), user=Depends(require_coordinator)):
+    if uid == user["id"]:
+        raise HTTPException(400, "אי אפשר להסיר את עצמך")
+    cur = con.execute("UPDATE users SET school_id = NULL, role = 'member' WHERE id = ? AND school_id = ?",
+                      (uid, user["school_id"]))
+    if not cur.rowcount:
+        raise HTTPException(404, "המשתמש לא נמצא במנוי")
+    return {"ok": True}  # access is checked per request, so it ends right away; the account stays logged in
+
+
+@app.post("/api/school/codes")
+def regenerate_codes(con=Depends(db), user=Depends(require_coordinator)):
+    """New join codes (e.g. a code leaked). Members already in keep their access."""
+    con.execute("UPDATE schools SET code = ?, teacher_code = ? WHERE id = ?",
+                (new_code(con), new_code(con, "MEIR-T-"), user["school_id"]))
+    return me_json(con, reload_user(con, user["id"]))
+
+
+def end_school(con: sqlite3.Connection, school_id: int) -> None:
+    """Cancel a subscription now: everyone leaves it, the record stays for the books."""
+    yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    con.execute("UPDATE schools SET expires = ? WHERE id = ?", (yesterday, school_id))
+    con.execute("""UPDATE users SET school_id = NULL,
+                   role = CASE WHEN role = 'admin' THEN role ELSE 'member' END WHERE school_id = ?""", (school_id,))
+
+
+@app.post("/api/school/cancel")
+def cancel_school(body: ConfirmIn, con=Depends(db), user=Depends(require_coordinator)):
+    check_password(user, body.password)
+    end_school(con, user["school_id"])
+    return me_json(con, reload_user(con, user["id"]))
+
+
+@app.delete("/api/me")
+def delete_me(body: ConfirmIn, resp: Response, con=Depends(db), user=Depends(require_user)):
+    """Delete the account. Personal details are erased; paid orders stay, anonymised, for the books."""
+    if user["role"] == "admin":
+        raise HTTPException(400, "אי אפשר למחוק את חשבון הניהול")
+    check_password(user, body.password)
+    if user["role"] == "coordinator" and user["school_id"] is not None:
+        if seats_used(con, user["school_id"]) > 1:
+            raise HTTPException(400, "יש משתמשים במנוי. בטלו קודם את המנוי, או פנו אלינו להעברת הניהול.")
+        end_school(con, user["school_id"])
+    uid = user["id"]
+    for table in ("sessions", "resets", "purchases"):
+        con.execute(f"DELETE FROM {table} WHERE user_id = ?", (uid,))
+    con.execute("""UPDATE users SET email = ?, name = 'חשבון שנמחק', pw = ?, active = 0, school_id = NULL,
+                   role = 'member' WHERE id = ?""", (f"deleted-{uid}@deleted.invalid", hash_pw(secrets.token_hex(16)), uid))
+    # Shipping details are erased once shipped; an unshipped paid print order still needs the address.
+    for o in con.execute("SELECT id, payload FROM orders WHERE user_id = ? AND status != 'paid'", (uid,)).fetchall():
+        data = json.loads(o["payload"])
+        if data.pop("shipping", None) is not None:
+            con.execute("UPDATE orders SET payload = ? WHERE id = ?", (json.dumps(data, ensure_ascii=False), o["id"]))
+    resp.delete_cookie("sid")
+    return {"ok": True}
+
+
 @app.get("/api/settings")
 def public_settings(con=Depends(db)):
     return {"seat_price": setting(con, "seat_price"), "min_seats": setting(con, "min_seats")}
@@ -768,6 +927,28 @@ def admin_update_user(uid: int, body: dict[str, Any], con=Depends(db), admin=Dep
             raise HTTPException(400, "אי אפשר להשהות את עצמך")
         con.execute("UPDATE users SET active = ? WHERE id = ?", (int(bool(body["active"])), uid))
         con.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
+    return {"ok": True}
+
+
+@app.delete("/api/admin/users/{uid}")
+def admin_delete_user(uid: int, con=Depends(db), admin=Depends(require_admin)):
+    """Remove a user completely, with their orders (for test and spam accounts)."""
+    if uid == admin["id"]:
+        raise HTTPException(400, "אי אפשר למחוק את עצמך")
+    if not con.execute("SELECT 1 FROM users WHERE id = ?", (uid,)).fetchone():
+        raise HTTPException(404)
+    for table in ("sessions", "resets", "purchases", "orders"):
+        con.execute(f"DELETE FROM {table} WHERE user_id = ?", (uid,))
+    con.execute("DELETE FROM users WHERE id = ?", (uid,))
+    return {"ok": True}
+
+
+@app.delete("/api/admin/schools/{sid}")
+def admin_delete_school(sid: int, con=Depends(db), _=Depends(require_admin)):
+    """Remove a school subscription; its members stay as personal accounts."""
+    con.execute("""UPDATE users SET school_id = NULL,
+                   role = CASE WHEN role = 'admin' THEN role ELSE 'member' END WHERE school_id = ?""", (sid,))
+    con.execute("DELETE FROM schools WHERE id = ?", (sid,))
     return {"ok": True}
 
 

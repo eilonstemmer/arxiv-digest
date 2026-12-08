@@ -23,6 +23,23 @@ document.addEventListener("me-ready", async () => {
   const what = (o) => o.kind === "subscription" ? `${o.payload.school_name} · ${o.payload.seats} מקומות`
     : o.kind === "seats" ? `${o.payload.seats} מקומות` : `${o.payload.title || ""}${o.payload.qty ? " × " + o.payload.qty : ""}`;
 
+  // Every change asks "are you sure?" first; on cancel the input goes back to its saved value.
+  const sure = (msg) => confirm("בטוחים?\n" + msg);
+  const revert = (inp) => { if (inp.type === "checkbox") inp.checked = inp.defaultChecked; else inp.value = inp.defaultValue; };
+  const keep = (inp) => { if (inp.type === "checkbox") inp.defaultChecked = inp.checked; else inp.defaultValue = inp.value; };
+  const shown = (inp) => inp.type === "checkbox" ? (inp.checked ? "כן" : "לא") : inp.value === "" ? "ללא" : inp.value;
+  const fieldName = { price: "מחיר דיגיטלי", print_price: "מחיר מודפס", in_sub: "כלול במנוי", published: "מפורסם", seats: "מספר מקומות", expires: "תוקף" };
+  const rowName = (el) => { const tr = el.closest("tr"); return (tr.querySelector("a") || tr.children[0]).textContent.trim(); };
+  async function saveField(inp, url, value) {
+    const was = inp.type === "checkbox" ? (inp.defaultChecked ? "כן" : "לא") : inp.defaultValue || "ללא";
+    if (!sure(`לשנות ${fieldName[inp.dataset.f] || ""} של "${rowName(inp)}"\nמ־${was} ל־${shown(inp)}?`)) return revert(inp);
+    try {
+      await api(url, { method: "PATCH", json: { [inp.dataset.f]: value } });
+      keep(inp);
+      inp.classList.add("saved"); setTimeout(() => inp.classList.remove("saved"), 800);
+    } catch (err) { alert(err.message); revert(inp); }
+  }
+
   const tabs = {
     async overview() {
       const d = await api("/admin/overview");
@@ -89,6 +106,10 @@ document.addEventListener("me-ready", async () => {
         if (action === "delete") {
           const buyers = ps.filter((p) => ids.includes(p.id)).reduce((s, p) => s + p.buyers, 0);
           if (!confirm(`למחוק ${ids.length} מוצרים לצמיתות?\n` + (buyers ? `${buyers} רכישות יאבדו גישה. כדי רק להסתיר, בחרו "הסתרה מהאתר".` : "לא ניתן לשחזר."))) return;
+        } else {
+          const label = $("#bulk-action").selectedOptions[0].textContent;
+          const price = ["price", "print_price"].includes(action) ? ` ל־₪${val}` : "";
+          if (!sure(`${label}${price} עבור ${ids.length} מוצרים?`)) return;
         }
         $("#bulk-apply").disabled = true;
         for (const id of ids) {
@@ -106,14 +127,12 @@ document.addEventListener("me-ready", async () => {
         await api("/admin/products/" + b.dataset.remove, { method: "DELETE" });
         tabs.products();
       }));
-      $$("#product-table [data-f]").forEach((inp) => inp.addEventListener("change", async () => {
-        const id = inp.closest("tr").dataset.id, f = inp.dataset.f;
+      $$("#product-table [data-f]").forEach((inp) => inp.addEventListener("change", () => {
         const v = inp.type === "checkbox" ? (inp.checked ? 1 : 0) : inp.value === "" ? null : +inp.value;
-        await api("/admin/products/" + id, { method: "PATCH", json: { [f]: v } });
-        inp.classList.add("saved");
-        setTimeout(() => inp.classList.remove("saved"), 800);
+        saveField(inp, "/admin/products/" + inp.closest("tr").dataset.id, v);
       }));
       $$("#product-table .mini-file").forEach((inp) => inp.addEventListener("change", async () => {
+        if (!sure(`להחליף את הקובץ של "${rowName(inp)}" ב־${inp.files[0].name}?`)) { inp.value = ""; return; }
         const fd = new FormData();
         fd.append("file", inp.files[0]);
         await api(`/admin/products/${inp.closest("tr").dataset.id}/file`, { method: "POST", body: fd });
@@ -131,6 +150,7 @@ document.addEventListener("me-ready", async () => {
           <td class="act">${o.status === "shipped" ? '<span class="st pub">נשלח</span>' : `<button class="ok" data-ship="${o.id}">סימון כנשלח</button>`}</td></tr>`;
         }));
       $$("[data-ship]").forEach((b) => b.addEventListener("click", async () => {
+        if (!sure(`לסמן את ההזמנה של ${b.closest("tr").children[3].textContent} כנשלחה?`)) return;
         await api("/admin/orders/" + b.dataset.ship, { method: "PATCH", json: { status: "shipped" } });
         tabs.print();
       }));
@@ -141,12 +161,19 @@ document.addEventListener("me-ready", async () => {
       $("#users").innerHTML = `<input class="search" id="user-search" placeholder="חיפוש לפי שם, דוא״ל או מוסד…">` +
         table(["שם", "דוא״ל", "תפקיד", "מוסד", "נרשם", ""], us.map((u) =>
           `<tr><td>${esc(u.name)}</td><td dir="ltr">${esc(u.email)}</td><td>${roleName[u.role]}</td><td>${esc(u.school || "-")}</td><td>${date(u.created)}</td>
-          <td class="act">${u.role === "admin" ? "" : `<button data-user="${u.id}" data-active="${u.active ? 0 : 1}">${u.active ? "השהיה" : "הפעלה"}</button>`}</td></tr>`));
+          <td class="act">${u.role === "admin" ? "" : `<button data-user="${u.id}" data-active="${u.active ? 0 : 1}">${u.active ? "השהיה" : "הפעלה"}</button>
+            <button class="no" data-user-del="${u.id}" data-name="${esc(u.name)}" data-email="${esc(u.email)}">מחיקה</button>`}</td></tr>`));
+      $$("[data-user-del]").forEach((b) => b.addEventListener("click", async () => {
+        if (!confirm(`למחוק לצמיתות את ${b.dataset.name} (${b.dataset.email})?\nכולל הרכישות וההזמנות שלו. לא ניתן לשחזר.`)) return;
+        try { await api("/admin/users/" + b.dataset.userDel, { method: "DELETE" }); } catch (err) { alert(err.message); }
+        tabs.users();
+      }));
       $("#user-search").addEventListener("input", (e) => {
         const q = e.target.value.trim().toLowerCase();
         $$("#users tbody tr").forEach((r) => (r.hidden = q && !r.textContent.toLowerCase().includes(q)));
       });
       $$("[data-user]").forEach((b) => b.addEventListener("click", async () => {
+        if (!sure(`${b.textContent.trim()} של ${b.closest("tr").children[0].textContent}?`)) return;
         await api("/admin/users/" + b.dataset.user, { method: "PATCH", json: { active: +b.dataset.active } });
         tabs.users();
       }));
@@ -154,14 +181,17 @@ document.addEventListener("me-ready", async () => {
 
     async schools() {
       const ss = await api("/admin/schools");
-      $("#schools").innerHTML = table(["מוסד", "קוד", "בשימוש", "מקומות", "תוקף עד"], ss.map((s) =>
+      $("#schools").innerHTML = table(["מוסד", "קוד", "בשימוש", "מקומות", "תוקף עד", ""], ss.map((s) =>
         `<tr data-id="${s.id}"><td>${esc(s.name)}</td><td><code>${esc(s.code)}</code><br><code>${esc(s.teacher_code || "")}</code></td><td>${s.used}</td>
         <td><input class="mini" data-f="seats" type="number" min="0" value="${s.seats}"></td>
-        <td><input class="mini" data-f="expires" type="date" value="${s.expires}"></td></tr>`));
-      $$("#schools [data-f]").forEach((inp) => inp.addEventListener("change", async () => {
-        const f = inp.dataset.f;
-        await api("/admin/schools/" + inp.closest("tr").dataset.id, { method: "PATCH", json: { [f]: f === "seats" ? +inp.value : inp.value } });
-        inp.classList.add("saved");
+        <td><input class="mini" data-f="expires" type="date" value="${s.expires}"></td>
+        <td class="act"><button class="no" data-school-del="${s.id}" data-name="${esc(s.name)}" data-used="${s.used}">מחיקה</button></td></tr>`));
+      $$("#schools [data-f]").forEach((inp) => inp.addEventListener("change", () =>
+        saveField(inp, "/admin/schools/" + inp.closest("tr").dataset.id, inp.dataset.f === "seats" ? +inp.value : inp.value)));
+      $$("[data-school-del]").forEach((b) => b.addEventListener("click", async () => {
+        if (!confirm(`למחוק את המנוי של "${b.dataset.name}"?\n${b.dataset.used} משתמשים יאבדו את הגישה של המנוי (החשבונות שלהם נשארים).`)) return;
+        await api("/admin/schools/" + b.dataset.schoolDel, { method: "DELETE" });
+        tabs.schools();
       }));
     },
 
@@ -173,8 +203,12 @@ document.addEventListener("me-ready", async () => {
         <td>${appliesName[c.applies]}</td><td>${c.used}${c.max_uses ? " מתוך " + c.max_uses : ""}</td><td>${c.expires || "-"}</td><td>${esc(c.note)}</td>
         <td><input type="checkbox" data-coupon="${c.id}" ${c.active ? "checked" : ""}></td>
         <td class="act"><button class="no" data-coupon-del="${c.id}">מחיקה</button></td></tr>`));
-      $$("[data-coupon]").forEach((b) => b.addEventListener("change", () =>
-        api("/admin/coupons/" + b.dataset.coupon, { method: "PATCH", json: { active: b.checked } })));
+      $$("[data-coupon]").forEach((b) => b.addEventListener("change", async () => {
+        const code = b.closest("tr").querySelector("code").textContent;
+        if (!sure(`${b.checked ? "להפעיל" : "להשבית"} את הקופון ${code}?`)) return revert(b);
+        await api("/admin/coupons/" + b.dataset.coupon, { method: "PATCH", json: { active: b.checked } });
+        keep(b);
+      }));
       $$("[data-coupon-del]").forEach((b) => b.addEventListener("click", async () => {
         if (!confirm("למחוק את הקופון?")) return;
         await api("/admin/coupons/" + b.dataset.couponDel, { method: "DELETE" });
@@ -201,6 +235,7 @@ document.addEventListener("me-ready", async () => {
     e.preventDefault();
     const f = e.target, fd = new FormData(f);
     fd.set("in_sub", f.in_sub.checked); fd.set("published", f.published.checked);
+    if (!sure(`להוסיף את "${f.title.value} ${f.subtitle.value}" במחיר ₪${f.price.value}${f.published.checked ? " ולפרסם באתר" : ""}?`)) return;
     say(f, "מעלה ומעבד את הקובץ…", true);
     try {
       await api("/admin/products", { method: "POST", body: fd });
@@ -213,6 +248,8 @@ document.addEventListener("me-ready", async () => {
     const body = { kind: d.kind, value: +d.value, applies: d.applies, count: +d.count || 1,
       max_uses: d.max_uses ? +d.max_uses : null, expires: d.expires || null, prefix: d.prefix, note: d.note };
     if (d.code) body.code = d.code;
+    const off = d.kind === "percent" ? d.value + "%" : "₪" + d.value;
+    if (!sure(d.code ? `ליצור את הקופון ${d.code.toUpperCase()} (${off} הנחה)?` : `ליצור ${body.count} קופונים של ${off} הנחה?`)) return;
     try {
       const r = await api("/admin/coupons", { json: body });
       const out = $("#new-codes");
@@ -223,12 +260,14 @@ document.addEventListener("me-ready", async () => {
   });
   $("#add-video").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!sure(`להוסיף את הסרטון "${e.target.title.value}"?`)) return;
     await api("/admin/videos", { json: formData(e.target) });
     e.target.reset(); tabs.videos();
   });
   $("#settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = formData(e.target);
+    if (!sure(`לעדכן מחיר למורה ל־₪${d.seat_price} ומינימום ${d.min_seats} מקומות?`)) return;
     await api("/admin/settings", { method: "PUT", json: { seat_price: +d.seat_price, min_seats: +d.min_seats } });
     e.target.querySelector("button").textContent = "נשמר ✓";
   });
