@@ -56,8 +56,8 @@ def seed_if_empty(con: sqlite3.Connection, store) -> None:
                     (title, "M7lc1UVf-VE", minutes))
     # Demo subscription so Meir can try joining with a code.
     expires = (dt.date.today() + dt.timedelta(days=365)).isoformat()
-    con.execute("INSERT INTO schools(name, code, seats, expires) VALUES (?, ?, ?, ?)",
-                ("בית ספר לדוגמה", "MEIR-DEMO", 10, expires))
+    con.execute("INSERT INTO schools(name, code, teacher_code, seats, expires) VALUES (?, ?, ?, ?, ?)",
+                ("בית ספר לדוגמה", "MEIR-DEMO", "MEIR-T-DEMO", 10, expires))
 
 
 def ensure_admin(con: sqlite3.Connection, hash_pw: Callable[[str], str]) -> None:

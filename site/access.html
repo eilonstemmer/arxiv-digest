@@ -62,11 +62,7 @@
           <label>שם מלא<input name="name" required minlength="2" autocomplete="name"></label>
           <label>דוא״ל<input name="email" type="email" required autocomplete="email" dir="ltr"></label>
           <label>סיסמה (8 תווים לפחות)<input name="password" type="password" required minlength="8" autocomplete="new-password" dir="ltr"></label>
-          <label>קוד בית ספר <span class="muted">(אם קיבלתם מבית הספר)</span><input name="code" placeholder="MEIR-1234" dir="ltr"></label>
-          <div class="seg" role="radiogroup">
-            <label><input type="radio" name="role" value="student" checked> תלמיד</label>
-            <label><input type="radio" name="role" value="teacher"> מורה</label>
-          </div>
+          <label>קוד בית ספר <span class="muted">(אם קיבלתם מבית הספר; למורים יש קוד נפרד)</span><input name="code" placeholder="MEIR-XXXXXXXX" dir="ltr"></label>
           <button class="btn" type="submit">הרשמה</button>
           <p class="form-msg"></p>
         </form>

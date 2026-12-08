@@ -78,7 +78,7 @@ def test_subscription_seats_cap_and_teacher_area(mod):
     assert not any(p["access"] for p in s.get("/api/products?kind=teacher").json())  # students: no teacher area
     assert s.get("/api/videos").json()["access"]
     t = TestClient(mod.app)
-    reg(t, "t1@example.com", code, role="teacher")
+    reg(t, "t1@example.com", me["school"]["teacher_code"])
     assert all(p["access"] for p in t.get("/api/products?kind=teacher").json())
     full = TestClient(mod.app).post("/api/register", json={"email": "s2@example.com", "name": "xx",
                                                           "password": "password1", "code": code})
@@ -151,3 +151,19 @@ def test_admin_password_follows_env(mod, monkeypatch):
     c = client(importlib.reload(app.main))
     assert c.post("/api/login", json={"email": "admin@example.com", "password": "new-pass-456"}).status_code == 200
     assert c.post("/api/login", json={"email": "admin@example.com", "password": "admin-pass-123"}).status_code == 401
+
+
+def test_fake_teacher_with_student_code_gets_student_role(mod):
+    c = client(mod)
+    me = reg(c, "x@example.com", "MEIR-DEMO", role="teacher")
+    assert me["user"]["role"] == "student"
+    assert reg(TestClient(mod.app), "y@example.com", "MEIR-T-DEMO")["user"]["role"] == "teacher"
+
+
+def test_login_rate_limit_and_headers(mod):
+    c = client(mod)
+    reg(c, "rl@example.com")
+    bad = {"email": "rl@example.com", "password": "wrong-pass"}
+    assert [c.post("/api/login", json=bad).status_code for _ in range(6)] == [401] * 5 + [429]
+    r = c.get("/index.html")
+    assert r.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in r.headers["content-security-policy"]

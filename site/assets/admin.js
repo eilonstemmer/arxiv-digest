@@ -93,7 +93,7 @@ document.addEventListener("me-ready", async () => {
     async schools() {
       const ss = await api("/admin/schools");
       $("#schools").innerHTML = table(["מוסד", "קוד", "בשימוש", "מקומות", "תוקף עד"], ss.map((s) =>
-        `<tr data-id="${s.id}"><td>${esc(s.name)}</td><td><code>${esc(s.code)}</code></td><td>${s.used}</td>
+        `<tr data-id="${s.id}"><td>${esc(s.name)}</td><td><code>${esc(s.code)}</code><br><code>${esc(s.teacher_code || "")}</code></td><td>${s.used}</td>
         <td><input class="mini" data-f="seats" type="number" min="0" value="${s.seats}"></td>
         <td><input class="mini" data-f="expires" type="date" value="${s.expires}"></td></tr>`));
       $$("#schools [data-f]").forEach((inp) => inp.addEventListener("change", async () => {

@@ -10,6 +10,7 @@ import json
 import os
 import secrets
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any
 
@@ -89,12 +90,16 @@ def init_db() -> None:
     # No WAL: App Service /home is a network share, where WAL is unsafe. One app instance only.
     con.execute("PRAGMA journal_mode = DELETE")
     con.executescript(SCHEMA)
+    if "teacher_code" not in [r[1] for r in con.execute("PRAGMA table_info(schools)")]:
+        con.execute("ALTER TABLE schools ADD COLUMN teacher_code TEXT")
     for k, v in DEFAULT_SETTINGS.items():
         con.execute("INSERT OR IGNORE INTO settings VALUES (?, ?)", (k, v))
     con.commit()
     from app.seed import ensure_admin, seed_if_empty
     seed_if_empty(con, STORE)
     ensure_admin(con, hash_pw)
+    for (sid,) in con.execute("SELECT id FROM schools WHERE teacher_code IS NULL").fetchall():
+        con.execute("UPDATE schools SET teacher_code = ? WHERE id = ?", (new_code(con, "MEIR-T-"), sid))
     con.commit()
     con.close()
 
@@ -223,13 +228,27 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="חומרים מאירים", docs_url=None, redoc_url=None, lifespan=lifespan)
 
+SECURITY_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Strict-Transport-Security": "max-age=31536000",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.update(SECURITY_HEADERS)
+    return resp
+
 
 class Register(BaseModel):
     email: EmailStr
     name: str = Field(min_length=2, max_length=80)
     password: str = Field(min_length=8, max_length=200)
-    code: str | None = None  # school code: join a subscription
-    role: str = "student"  # student | teacher (only with code)
+    code: str | None = None  # school code: student code -> student, teacher code -> teacher
 
 
 class Login(BaseModel):
@@ -247,7 +266,7 @@ def me_json(con: sqlite3.Connection, user: sqlite3.Row | None) -> dict[str, Any]
         out["school"] = {"name": school["name"], "expires": school["expires"],
                          "active": school["expires"] >= today()}
         if user["role"] == "coordinator":
-            out["school"].update(code=school["code"], seats=school["seats"],
+            out["school"].update(code=school["code"], teacher_code=school["teacher_code"], seats=school["seats"],
                                  used=seats_used(con, school["id"]))
     return out
 
@@ -265,24 +284,42 @@ def register(body: Register, resp: Response, con=Depends(db)):
     school_id = None
     role = "member"
     if body.code:
-        school = con.execute("SELECT * FROM schools WHERE code = ?", (body.code.strip().upper(),)).fetchone()
+        code = body.code.strip().upper()
+        school = con.execute("SELECT * FROM schools WHERE code = ? OR teacher_code = ?", (code, code)).fetchone()
         if not school or school["expires"] < today():
             raise HTTPException(400, "קוד בית ספר לא תקין או שפג תוקפו")
         if seats_used(con, school["id"]) >= school["seats"]:
             raise HTTPException(400, "כל המקומות במנוי תפוסים. יש לפנות לרכז בית הספר.")
         school_id = school["id"]
-        role = "teacher" if body.role == "teacher" else "student"
+        role = "teacher" if code == school["teacher_code"] else "student"
     cur = con.execute("INSERT INTO users(email, name, pw, role, school_id) VALUES (?, ?, ?, ?, ?)",
                       (email, body.name.strip(), hash_pw(body.password), role, school_id))
     start_session(con, resp, cur.lastrowid)
     return me_json(con, con.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone())
 
 
+FAILS: dict[str, list[float]] = {}  # in memory: fine for the single app instance
+FAIL_WINDOW = 15 * 60
+
+
+def too_many(key: str, limit: int) -> bool:
+    now = time.time()
+    FAILS[key] = [t for t in FAILS.get(key, []) if now - t < FAIL_WINDOW]
+    return len(FAILS[key]) >= limit
+
+
 @app.post("/api/login")
-def login(body: Login, resp: Response, con=Depends(db)):
-    user = con.execute("SELECT * FROM users WHERE email = ?", (body.email.lower(),)).fetchone()
+def login(body: Login, request: Request, resp: Response, con=Depends(db)):
+    email = body.email.lower()
+    keys = {"e:" + email: 5, "ip:" + (request.client.host if request.client else "?"): 20}
+    if any(too_many(k, n) for k, n in keys.items()):
+        raise HTTPException(429, "יותר מדי ניסיונות. נסו שוב בעוד 15 דקות.")
+    user = con.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
     if not user or not check_pw(body.password, user["pw"]):
+        for k in keys:
+            FAILS.setdefault(k, []).append(time.time())
         raise HTTPException(401, "דוא״ל או סיסמה שגויים")
+    FAILS.pop("e:" + email, None)
     if not user["active"]:
         raise HTTPException(403, "החשבון מושהה")
     start_session(con, resp, user["id"])
@@ -433,10 +470,14 @@ def order(oid: int, con=Depends(db), user=Depends(require_user)):
             "payload": json.loads(o["payload"])}
 
 
-def new_code(con: sqlite3.Connection) -> str:
+CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def new_code(con: sqlite3.Connection, prefix: str = "MEIR-") -> str:
+    """Unguessable join code (31^8 combinations); students and teachers get different codes."""
     while True:
-        code = f"MEIR-{secrets.randbelow(9000) + 1000}"
-        if not con.execute("SELECT 1 FROM schools WHERE code = ?", (code,)).fetchone():
+        code = prefix + "".join(secrets.choice(CODE_CHARS) for _ in range(8))
+        if not con.execute("SELECT 1 FROM schools WHERE code = ? OR teacher_code = ?", (code, code)).fetchone():
             return code
 
 
@@ -448,8 +489,8 @@ def fulfill(con: sqlite3.Connection, o: sqlite3.Row) -> None:
                     (o["user_id"], data["product_id"], o["amount"]))
     elif o["kind"] == "subscription":
         expires = (dt.date.today() + dt.timedelta(days=365)).isoformat()
-        cur = con.execute("INSERT INTO schools(name, code, seats, expires) VALUES (?, ?, ?, ?)",
-                          (data["school_name"], new_code(con), data["seats"], expires))
+        cur = con.execute("INSERT INTO schools(name, code, teacher_code, seats, expires) VALUES (?, ?, ?, ?, ?)",
+                          (data["school_name"], new_code(con), new_code(con, "MEIR-T-"), data["seats"], expires))
         con.execute("UPDATE users SET school_id = ?, role = CASE WHEN role = 'admin' THEN role ELSE 'coordinator' END WHERE id = ?",
                     (cur.lastrowid, o["user_id"]))
     elif o["kind"] == "seats":

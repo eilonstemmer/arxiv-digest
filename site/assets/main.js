@@ -131,9 +131,9 @@ const pages = {
       box.innerHTML = `<h2>שלום ${esc(u.name)}</h2>
         <p>${esc(u.email)} · ${roles[u.role] || ""}</p>
         ${s ? `<p>מנוי: <b>${esc(s.name)}</b> · בתוקף עד ${esc(s.expires)}${s.active ? "" : " · <b class='err'>פג תוקף</b>"}</p>` : ""}
-        ${s?.code ? `<div class="seats-mock"><div class="seats-head"><strong>קוד בית הספר: <code>${esc(s.code)}</code></strong><span>${s.used} מתוך ${s.seats} מקומות בשימוש</span></div>
+        ${s?.code ? `<div class="seats-mock"><div class="seats-head"><strong>קוד לתלמידים: <code>${esc(s.code)}</code><br>קוד למורים: <code>${esc(s.teacher_code)}</code></strong><span>${s.used} מתוך ${s.seats} מקומות בשימוש</span></div>
           <div class="meter"><span style="width:${Math.min(100, (s.used / s.seats) * 100)}%"></span></div>
-          <p class="muted small">שלחו את הקוד לתלמידים ולמורים. כשכל המקומות תפוסים, הרשמה נוספת נחסמת.</p>
+          <p class="muted small">שלחו לתלמידים את קוד התלמידים, ואת קוד המורים רק למורים. כשכל המקומות תפוסים, הרשמה נוספת נחסמת.</p>
           <form id="seats-form" class="inline"><label>הוספת מקומות<input name="seats" type="number" min="1" value="5"></label><button class="btn">לתשלום</button><span class="form-msg"></span></form></div>` : ""}
         <p class="actions">${u.role === "admin" ? '<a class="btn" href="admin.html">לאזור הניהול</a>' : ""}<button class="btn ghost" id="logout">יציאה</button></p>`;
       $("#logout").onclick = async () => { await api("/logout", { method: "POST" }); location.reload(); };
