@@ -58,3 +58,18 @@ Note: Pages on a private repo needs a paid GitHub plan; otherwise make the repo 
 - Teachers get access only through their school's subscription; logins are capped at the seats bought.
 - Printed booklets: customer fills details and pays; the order is fulfilled manually with the supplier.
 - All current content is demo content.
+
+## Live demo (Azure)
+
+Hosted as an Azure Storage static website:
+https://meirsmat15618.z16.web.core.windows.net/
+
+Resource group `meirs-materials-rg`, storage account `meirsmat15618` (North Europe).
+To redeploy after changes:
+
+```
+az storage blob upload-batch --account-name meirsmat15618 --auth-mode key \
+  -d '$web' -s . --pattern '*.html' --overwrite
+az storage blob upload-batch --account-name meirsmat15618 --auth-mode key \
+  -d '$web' -s . --pattern 'assets/*' --overwrite
+```
