@@ -62,6 +62,11 @@ CREATE TABLE IF NOT EXISTS videos(
   minutes INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 1,
   created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS coupons(
+  id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, kind TEXT NOT NULL DEFAULT 'percent',
+  value INTEGER NOT NULL, applies TEXT NOT NULL DEFAULT 'all', max_uses INTEGER, used INTEGER NOT NULL DEFAULT 0,
+  expires TEXT, active INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '',
+  created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS resets(
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires TEXT NOT NULL);
 """
@@ -96,6 +101,10 @@ def init_db() -> None:
     con.executescript(SCHEMA)
     if "teacher_code" not in [r[1] for r in con.execute("PRAGMA table_info(schools)")]:
         con.execute("ALTER TABLE schools ADD COLUMN teacher_code TEXT")
+    order_cols = [r[1] for r in con.execute("PRAGMA table_info(orders)")]
+    for col, decl in (("base", "INTEGER"), ("coupon", "TEXT"), ("discount", "INTEGER NOT NULL DEFAULT 0")):
+        if col not in order_cols:
+            con.execute(f"ALTER TABLE orders ADD COLUMN {col} {decl}")
     for k, v in DEFAULT_SETTINGS.items():
         con.execute("INSERT OR IGNORE INTO settings VALUES (?, ?)", (k, v))
     con.commit()
@@ -233,8 +242,8 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="חומרים מאירים", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 SECURITY_HEADERS = {
-    "X-Frame-Options": "DENY",
-    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Frame-Options": "SAMEORIGIN",  # our own payment frame only; other sites cannot frame us
+    "Content-Security-Policy": "frame-ancestors 'self'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Strict-Transport-Security": "max-age=31536000",
@@ -506,9 +515,8 @@ def checkout(body: Checkout, con=Depends(db), user=Depends(require_user)):
         payload.update(seats=body.seats)
     else:
         raise HTTPException(400, "סוג הזמנה לא מוכר")
-    cur = con.execute("INSERT INTO orders(kind, user_id, payload, amount) VALUES (?, ?, ?, ?)",
-                      (body.kind, user["id"], json.dumps(payload, ensure_ascii=False), amount))
-    # A real provider would return its hosted payment page URL here.
+    cur = con.execute("INSERT INTO orders(kind, user_id, payload, amount, base) VALUES (?, ?, ?, ?, ?)",
+                      (body.kind, user["id"], json.dumps(payload, ensure_ascii=False), amount, amount))
     return {"order_id": cur.lastrowid, "amount": amount, "redirect": f"/pay.html?order={cur.lastrowid}"}
 
 
@@ -521,9 +529,74 @@ def own_order(con: sqlite3.Connection, oid: int, user: sqlite3.Row) -> sqlite3.R
 
 @app.get("/api/orders/{oid}")
 def order(oid: int, con=Depends(db), user=Depends(require_user)):
-    o = own_order(con, oid, user)
+    return order_json(own_order(con, oid, user))
+
+
+def order_json(o: sqlite3.Row) -> dict[str, Any]:
     return {"id": o["id"], "kind": o["kind"], "amount": o["amount"], "status": o["status"],
-            "payload": json.loads(o["payload"])}
+            "base": o["base"] if o["base"] is not None else o["amount"], "coupon": o["coupon"],
+            "discount": o["discount"], "payload": json.loads(o["payload"]),
+            # Where the payment form comes from. A real provider's hosted page URL goes here later.
+            "payment_frame": f"/pay-frame.html?order={o['id']}" if PAYMENTS == "fake" else None}
+
+
+# ---------- coupons ----------
+
+COUPON_APPLIES = {"all", "digital", "print", "subscription"}  # subscription covers added seats too
+
+
+def coupon_discount(c: sqlite3.Row, kind: str, base: int) -> int:
+    """Discount in ₪ for an order, or raise with the reason the coupon can't be used."""
+    if not c or not c["active"]:
+        raise HTTPException(400, "קוד הקופון לא תקין")
+    if c["expires"] and c["expires"] < today():
+        raise HTTPException(400, "תוקף הקופון פג")
+    if c["max_uses"] is not None and c["used"] >= c["max_uses"]:
+        raise HTTPException(400, "הקופון כבר נוצל")
+    group = "subscription" if kind in ("subscription", "seats") else kind
+    if c["applies"] not in ("all", group):
+        raise HTTPException(400, "הקופון לא תקף לסוג רכישה זה")
+    off = base * c["value"] // 100 if c["kind"] == "percent" else c["value"]
+    return max(0, min(base, off))
+
+
+class CouponIn(BaseModel):
+    code: str = Field(min_length=3, max_length=40)
+
+
+@app.post("/api/orders/{oid}/coupon")
+def apply_coupon(oid: int, body: CouponIn, con=Depends(db), user=Depends(require_user)):
+    o = own_order(con, oid, user)
+    if o["status"] != "pending":
+        raise HTTPException(400, "ההזמנה כבר שולמה")
+    code = body.code.strip().upper()
+    base = o["base"] if o["base"] is not None else o["amount"]
+    c = con.execute("SELECT * FROM coupons WHERE code = ?", (code,)).fetchone()
+    off = coupon_discount(c, o["kind"], base)
+    con.execute("UPDATE orders SET coupon = ?, discount = ?, amount = ?, base = ? WHERE id = ?",
+                (code, off, base - off, base, oid))
+    return order_json(con.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone())
+
+
+@app.delete("/api/orders/{oid}/coupon")
+def remove_coupon(oid: int, con=Depends(db), user=Depends(require_user)):
+    o = own_order(con, oid, user)
+    if o["status"] != "pending":
+        raise HTTPException(400, "ההזמנה כבר שולמה")
+    base = o["base"] if o["base"] is not None else o["amount"]
+    con.execute("UPDATE orders SET coupon = NULL, discount = 0, amount = ? WHERE id = ?", (base, oid))
+    return order_json(con.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone())
+
+
+@app.post("/api/pay/free/{oid}")
+def pay_free(oid: int, con=Depends(db), user=Depends(require_user)):
+    """A coupon that covers the whole price: nothing to charge, confirm directly (works in production)."""
+    o = own_order(con, oid, user)
+    if o["status"] == "pending":
+        if o["amount"] != 0:
+            raise HTTPException(400, "להזמנה זו נדרש תשלום")
+        fulfill(con, o)
+    return me_json(con, con.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone())
 
 
 CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -553,6 +626,8 @@ def fulfill(con: sqlite3.Connection, o: sqlite3.Row) -> None:
         user = con.execute("SELECT * FROM users WHERE id = ?", (o["user_id"],)).fetchone()
         con.execute("UPDATE schools SET seats = seats + ? WHERE id = ?", (data["seats"], user["school_id"]))
     # print: nothing automatic; it waits in the admin print-orders list.
+    if o["coupon"]:
+        con.execute("UPDATE coupons SET used = used + 1 WHERE code = ?", (o["coupon"],))
     con.execute("UPDATE orders SET status = 'paid' WHERE id = ?", (o["id"],))
 
 
@@ -709,6 +784,65 @@ def admin_update_school(sid: int, body: dict[str, Any], con=Depends(db), _=Depen
     if "expires" in body:
         dt.date.fromisoformat(body["expires"])
         con.execute("UPDATE schools SET expires = ? WHERE id = ?", (body["expires"], sid))
+    return {"ok": True}
+
+
+class CouponGen(BaseModel):
+    code: str | None = Field(None, max_length=40)  # a chosen code (count must be 1)
+    prefix: str = Field("", max_length=12)          # or random codes: PREFIX-XXXXXX
+    count: int = Field(1, ge=1, le=200)
+    kind: str = "percent"                           # percent | fixed (₪)
+    value: int = Field(ge=1, le=100000)
+    applies: str = "all"
+    max_uses: int | None = Field(None, ge=1)        # per code; None = unlimited
+    expires: str | None = None
+    note: str = Field("", max_length=120)
+
+
+@app.get("/api/admin/coupons")
+def admin_coupons(con=Depends(db), _=Depends(require_admin)):
+    return [dict(r) for r in con.execute("SELECT * FROM coupons ORDER BY id DESC")]
+
+
+@app.post("/api/admin/coupons")
+def admin_create_coupons(body: CouponGen, con=Depends(db), _=Depends(require_admin)):
+    if body.kind not in ("percent", "fixed") or (body.kind == "percent" and body.value > 100):
+        raise HTTPException(400, "הנחה באחוזים: 1 עד 100")
+    if body.applies not in COUPON_APPLIES:
+        raise HTTPException(400, "סוג רכישה לא מוכר")
+    if body.expires:
+        dt.date.fromisoformat(body.expires)
+    clean = lambda s: "".join(ch for ch in s.upper() if ch.isalnum() or ch == "-")  # noqa: E731
+    if body.code:
+        if body.count != 1:
+            raise HTTPException(400, "קוד מותאם אישית: כמות 1 בלבד")
+        codes = [clean(body.code)]
+        if len(codes[0]) < 3 or con.execute("SELECT 1 FROM coupons WHERE code = ?", (codes[0],)).fetchone():
+            raise HTTPException(400, "הקוד קצר מדי או כבר קיים")
+    else:
+        prefix = clean(body.prefix).strip("-")
+        codes = []
+        while len(codes) < body.count:
+            c = (prefix + "-" if prefix else "") + "".join(secrets.choice(CODE_CHARS) for _ in range(6))
+            if c not in codes and not con.execute("SELECT 1 FROM coupons WHERE code = ?", (c,)).fetchone():
+                codes.append(c)
+    for c in codes:
+        con.execute("""INSERT INTO coupons(code, kind, value, applies, max_uses, expires, note)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (c, body.kind, body.value, body.applies, body.max_uses, body.expires or None, body.note.strip()))
+    return {"codes": codes}
+
+
+@app.patch("/api/admin/coupons/{cid}")
+def admin_update_coupon(cid: int, body: dict[str, Any], con=Depends(db), _=Depends(require_admin)):
+    if "active" in body:
+        con.execute("UPDATE coupons SET active = ? WHERE id = ?", (1 if body["active"] else 0, cid))
+    return {"ok": True}
+
+
+@app.delete("/api/admin/coupons/{cid}")
+def admin_delete_coupon(cid: int, con=Depends(db), _=Depends(require_admin)):
+    con.execute("DELETE FROM coupons WHERE id = ?", (cid,))
     return {"ok": True}
 
 

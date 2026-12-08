@@ -60,6 +60,7 @@
           <button class="tab" data-tab="print">הזמנות הדפסה</button>
           <button class="tab" data-tab="users">משתמשים</button>
           <button class="tab" data-tab="schools">בתי ספר</button>
+          <button class="tab" data-tab="coupons">קופונים</button>
           <button class="tab" data-tab="videos">סרטונים והגדרות</button>
         </div>
 
@@ -90,6 +91,27 @@
         <div class="tab-panel" id="print" hidden></div>
         <div class="tab-panel" id="users" hidden></div>
         <div class="tab-panel" id="schools" hidden></div>
+
+        <div class="tab-panel" id="coupons" hidden>
+          <form class="panel coupon-gen" id="coupon-gen">
+            <h2>יצירת קופונים</h2>
+            <div class="form-grid">
+              <label>סוג הנחה<select name="kind"><option value="percent">אחוזים (%)</option><option value="fixed">סכום קבוע (₪)</option></select></label>
+              <label>גובה ההנחה<input name="value" type="number" min="1" required value="10"></label>
+              <label>תקף עבור<select name="applies"><option value="all">כל הרכישות</option><option value="digital">גישה דיגיטלית</option><option value="print">חוברות מודפסות</option><option value="subscription">מנוי בית ספר ומקומות</option></select></label>
+              <label>כמות קודים<input name="count" type="number" min="1" max="200" value="1"></label>
+              <label>שימושים לכל קוד <span class="muted">(ריק = ללא הגבלה)</span><input name="max_uses" type="number" min="1" value="1"></label>
+              <label>בתוקף עד <span class="muted">(ריק = תמיד)</span><input name="expires" type="date"></label>
+              <label>קידומת <span class="muted">(למשל PURIM)</span><input name="prefix" dir="ltr" maxlength="12"></label>
+              <label>או קוד מסוים <span class="muted">(לקוד אחד)</span><input name="code" dir="ltr" maxlength="40"></label>
+              <label>הערה<input name="note" maxlength="120" placeholder="למשל: כנס מורים"></label>
+            </div>
+            <button class="btn" type="submit">יצירה</button>
+            <p class="form-msg"></p>
+            <textarea class="new-codes" id="new-codes" readonly hidden></textarea>
+          </form>
+          <div id="coupon-table"></div>
+        </div>
 
         <div class="tab-panel" id="videos" hidden>
           <form class="settings" id="settings-form">

@@ -166,7 +166,7 @@ def test_login_rate_limit_and_headers(mod):
     bad = {"email": "rl@example.com", "password": "wrong-pass"}
     assert [c.post("/api/login", json=bad).status_code for _ in range(6)] == [401] * 5 + [429]
     r = c.get("/index.html")
-    assert r.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    assert r.headers["x-frame-options"] == "SAMEORIGIN" and "frame-ancestors 'self'" in r.headers["content-security-policy"]
 
 
 def test_password_reset(mod):
@@ -198,3 +198,45 @@ def test_admin_delete_product(mod):
     assert all(p["id"] != pid for p in c.get("/api/admin/products").json())
     assert c.get(f"/api/cover/{pid}").status_code == 404
     assert c.delete(f"/api/admin/products/{pid}").status_code == 404
+
+
+def test_coupons(mod):
+    a = client(mod)
+    assert a.post("/api/login", json={"email": "admin@example.com", "password": "admin-pass-123"}).status_code == 200
+    u = TestClient(mod.app)
+    reg(u, "coupon@example.com")
+    assert u.post("/api/admin/coupons", json={"value": 10}).status_code == 403  # not admin
+    codes = a.post("/api/admin/coupons", json={"prefix": "purim", "count": 3, "kind": "percent", "value": 50,
+                                               "applies": "digital", "max_uses": 1}).json()["codes"]
+    assert len(set(codes)) == 3 and all(c.startswith("PURIM-") for c in codes)
+    assert a.post("/api/admin/coupons", json={"code": "free100", "kind": "percent", "value": 100}).status_code == 200
+    assert a.post("/api/admin/coupons", json={"code": "FREE100", "value": 5}).status_code == 400  # duplicate
+    assert a.post("/api/admin/coupons", json={"code": "OLD", "value": 5, "expires": "2020-01-01"}).status_code == 200
+    assert a.post("/api/admin/coupons", json={"value": 150}).status_code == 400  # >100%
+
+    ps = u.get("/api/products?kind=booklet").json()
+    o = u.post("/api/checkout", json={"kind": "digital", "product_id": ps[0]["id"]}).json()
+    price = o["amount"]
+    r = u.post(f"/api/orders/{o['order_id']}/coupon", json={"code": codes[0].lower()})
+    assert r.status_code == 200 and r.json()["amount"] == price - price * 50 // 100 and r.json()["discount"] > 0
+    assert u.post(f"/api/pay/free/{o['order_id']}").status_code == 400  # still costs money
+    assert u.delete(f"/api/orders/{o['order_id']}/coupon").json()["amount"] == price  # remove restores
+    u.post(f"/api/orders/{o['order_id']}/coupon", json={"code": codes[0]})
+    assert u.post(f"/api/pay/fake/{o['order_id']}").status_code == 200
+    # single-use coupon is now spent
+    o2 = u.post("/api/checkout", json={"kind": "digital", "product_id": ps[1]["id"]}).json()
+    assert u.post(f"/api/orders/{o2['order_id']}/coupon", json={"code": codes[0]}).status_code == 400
+    assert u.post(f"/api/orders/{o2['order_id']}/coupon", json={"code": "OLD"}).status_code == 400  # expired
+    assert u.post(f"/api/orders/{o2['order_id']}/coupon", json={"code": "NOPE"}).status_code == 400
+    # wrong purchase type
+    p = u.post("/api/checkout", json={"kind": "print", "product_id": ps[1]["id"], "qty": 1, "shipping": {
+        "name": "aa bb", "phone": "0501234567", "address": "הרצל 1", "city": "חיפה"}}).json()
+    assert u.post(f"/api/orders/{p['order_id']}/coupon", json={"code": codes[1]}).status_code == 400
+    # 100% coupon: confirm without payment, even with demo payments off
+    mod.PAYMENTS = "off"
+    assert u.post(f"/api/orders/{o2['order_id']}/coupon", json={"code": "FREE100"}).json()["amount"] == 0
+    assert u.post(f"/api/pay/free/{o2['order_id']}").status_code == 200
+    assert u.get(f"/api/products/{ps[1]['id']}").json()["access"]
+    used = {c["code"]: c["used"] for c in a.get("/api/admin/coupons").json()}
+    assert used[codes[0]] == 1 and used["FREE100"] == 1
+    assert u.get(f"/api/orders/{o2['order_id']}").json()["payment_frame"] is None  # no frame without provider

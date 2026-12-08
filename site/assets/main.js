@@ -224,10 +224,40 @@ const pages = {
       else location.href = "access.html#account";
     };
     if (o.status !== "pending") return after();
-    box.innerHTML = `<h2>תשלום</h2><p>${esc(what)}</p><p class="price">${nis(o.amount)}</p>
-      <div class="demo-pay">מצב הדגמה: עדיין לא חובר ספק סליקה, ולא ייגבה כסף.</div>
-      <button class="btn" id="pay-btn">אישור תשלום</button>`;
-    $("#pay-btn").onclick = async () => { await api("/pay/fake/" + id, { method: "POST" }); after(); };
+
+    // The payment form lives in an iframe: today a demo frame, later the provider's hosted page.
+    // The frame tells this page it is done with postMessage({type: "meir-paid"}).
+    window.addEventListener("message", async (e) => {
+      if (e.origin !== location.origin || e.data?.type !== "meir-paid") return;
+      o = await api("/orders/" + id);
+      if (o.status !== "pending") { await loadMe(); after(); }
+    });
+
+    function render() {
+      box.classList.add("checkout");
+      box.innerHTML = `<h2>סיכום הזמנה</h2>
+        <div class="sum-row"><span>${esc(what)}</span><b>${nis(o.base)}</b></div>
+        ${o.coupon ? `<div class="sum-row discount"><span>קופון <code>${esc(o.coupon)}</code> <button class="linkish" id="coupon-x">הסרה</button></span><b>−${nis(o.discount)}</b></div>` : ""}
+        <div class="sum-row total"><span>לתשלום</span><b data-total>${nis(o.amount)}</b></div>
+        ${o.coupon ? "" : `<form class="coupon" id="coupon-form">
+          <input name="code" placeholder="קוד קופון" dir="ltr" autocomplete="off" required>
+          <button class="btn ghost small-btn">החלה</button>
+          <p class="form-msg"></p></form>`}
+        <div class="pay-area">${o.amount === 0
+          ? `<p>הקופון מכסה את כל הסכום. אין צורך בתשלום.</p><button class="btn" id="free-btn">אישור הזמנה</button>`
+          : o.payment_frame
+            ? `<iframe class="pay-frame" src="${o.payment_frame}" title="טופס תשלום"></iframe>`
+            : `<p class="err">התשלום עדיין לא זמין. נסו שוב מאוחר יותר.</p>`}</div>
+        <p class="muted small center">🔒 התשלום מתבצע בדף מאובטח של חברת הסליקה. איננו שומרים פרטי כרטיס.</p>`;
+      $("#coupon-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try { o = await api(`/orders/${id}/coupon`, { json: { code: e.target.code.value } }); render(); }
+        catch (err) { say(e.target, err.message); }
+      });
+      $("#coupon-x")?.addEventListener("click", async () => { o = await api(`/orders/${id}/coupon`, { method: "DELETE" }); render(); });
+      $("#free-btn")?.addEventListener("click", async () => { await api("/pay/free/" + id, { method: "POST" }); await loadMe(); after(); });
+    }
+    render();
   },
 };
 

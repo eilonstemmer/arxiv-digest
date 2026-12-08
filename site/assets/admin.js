@@ -165,6 +165,23 @@ document.addEventListener("me-ready", async () => {
       }));
     },
 
+    async coupons() {
+      const cs = await api("/admin/coupons");
+      const appliesName = { all: "הכל", digital: "דיגיטלי", print: "מודפס", subscription: "מנוי" };
+      $("#coupon-table").innerHTML = table(["קוד", "הנחה", "תקף עבור", "שימושים", "בתוקף עד", "הערה", "פעיל", ""], cs.map((c) =>
+        `<tr><td dir="ltr"><code>${esc(c.code)}</code></td><td>${c.kind === "percent" ? c.value + "%" : nis(c.value)}</td>
+        <td>${appliesName[c.applies]}</td><td>${c.used}${c.max_uses ? " מתוך " + c.max_uses : ""}</td><td>${c.expires || "-"}</td><td>${esc(c.note)}</td>
+        <td><input type="checkbox" data-coupon="${c.id}" ${c.active ? "checked" : ""}></td>
+        <td class="act"><button class="no" data-coupon-del="${c.id}">מחיקה</button></td></tr>`));
+      $$("[data-coupon]").forEach((b) => b.addEventListener("change", () =>
+        api("/admin/coupons/" + b.dataset.coupon, { method: "PATCH", json: { active: b.checked } })));
+      $$("[data-coupon-del]").forEach((b) => b.addEventListener("click", async () => {
+        if (!confirm("למחוק את הקופון?")) return;
+        await api("/admin/coupons/" + b.dataset.couponDel, { method: "DELETE" });
+        tabs.coupons();
+      }));
+    },
+
     async videos() {
       const [vs, st] = await Promise.all([api("/admin/videos"), api("/settings")]);
       const sf = $("#settings-form");
@@ -188,6 +205,20 @@ document.addEventListener("me-ready", async () => {
     try {
       await api("/admin/products", { method: "POST", body: fd });
       f.reset(); say(f, "נוסף בהצלחה", true); tabs.products();
+    } catch (err) { say(f, err.message); }
+  });
+  $("#coupon-gen").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, d = formData(f);
+    const body = { kind: d.kind, value: +d.value, applies: d.applies, count: +d.count || 1,
+      max_uses: d.max_uses ? +d.max_uses : null, expires: d.expires || null, prefix: d.prefix, note: d.note };
+    if (d.code) body.code = d.code;
+    try {
+      const r = await api("/admin/coupons", { json: body });
+      const out = $("#new-codes");
+      out.value = r.codes.join("\n"); out.hidden = false; out.select();
+      say(f, `נוצרו ${r.codes.length} קודים. אפשר להעתיק מהתיבה.`, true);
+      tabs.coupons();
     } catch (err) { say(f, err.message); }
   });
   $("#add-video").addEventListener("submit", async (e) => {
