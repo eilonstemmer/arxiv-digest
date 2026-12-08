@@ -49,3 +49,33 @@ document.querySelectorAll(".pill").forEach((p) =>
     p.classList.add("on");
   })
 );
+
+// Admin (mock): tabs, add product row, approve/reject, user search. Nothing is saved.
+document.querySelectorAll(".tab").forEach((t) =>
+  t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
+    document.querySelectorAll(".tab-panel").forEach((p) => (p.hidden = p.id !== t.dataset.tab));
+  })
+);
+document.getElementById("add-product")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const tr = document.createElement("tr");
+  const cells = [f.title.value, f.type.value, f.grades.value || "-",
+    f.free.checked || !+f.price.value ? "חינם" : "₪ " + f.price.value,
+    +f.seat.value ? "₪ " + f.seat.value : "-"];
+  cells.forEach((v) => tr.insertCell().textContent = v);
+  tr.insertCell().innerHTML = f.pub.checked ? '<span class="st pub">מפורסם</span>' : '<span class="st draft">טיוטה</span>';
+  tr.insertCell().outerHTML = '<td class="act"><button>עריכה</button></td>';
+  document.getElementById("product-rows").prepend(tr);
+  e.target.reset();
+});
+document.querySelectorAll(".act .ok, .act .no").forEach((b) =>
+  b.addEventListener("click", () => {
+    b.parentElement.innerHTML = b.classList.contains("ok") ? '<span class="st pub">אושר</span>' : '<span class="st draft">נדחה</span>';
+  })
+);
+document.getElementById("user-search")?.addEventListener("input", (e) => {
+  const q = e.target.value.trim();
+  document.querySelectorAll("#user-rows tr").forEach((r) => (r.hidden = q && !r.textContent.includes(q)));
+});

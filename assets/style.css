@@ -225,3 +225,31 @@ code { background: var(--bg); padding: 2px 8px; border-radius: 6px; direction: l
 .foot-links { display: flex; flex-wrap: wrap; gap: 20px; }
 .foot-links a { text-decoration: none; color: #fff; }
 .fine { border-top: 1px solid rgba(255,255,255,.15); margin-top: 24px; padding-top: 16px; font-size: .85rem; }
+
+/* admin (mock) */
+.admin-head { background: var(--navy); padding: 36px 0 28px; }
+.admin-head h1, .admin-head .lead { color: #fff; }
+.admin-head .kicker { color: #f6c453; }
+.tabs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 26px; }
+.tab { font: inherit; font-weight: 700; white-space: nowrap; background: #fff; color: var(--navy); border: 1.5px solid var(--navy); border-radius: 99px; padding: 8px 20px; cursor: pointer; }
+.tab.on { background: var(--navy); color: #fff; }
+.stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 34px; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; }
+.stat span { color: var(--muted); font-size: .9rem; }
+.stat b { font-size: 1.9rem; color: var(--navy); }
+.stat b.hot { color: var(--coral); }
+.tbl { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: block; overflow-x: auto; margin-top: 22px; }
+.tbl th, .tbl td { text-align: right; padding: 12px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl th { font-size: .85rem; color: var(--muted); font-weight: 500; background: var(--bg); }
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.act { width: 1%; }
+.act button { font: inherit; font-size: .85rem; border: 1.5px solid var(--navy); background: #fff; color: var(--navy); border-radius: 99px; padding: 3px 14px; cursor: pointer; margin-inline-start: 6px; }
+.act .ok { background: var(--navy); color: #fff; }
+.act .no { border-color: var(--coral); color: var(--coral); }
+.st { font-size: .8rem; padding: 2px 10px; border-radius: 99px; }
+.st.pub { background: var(--mint); }
+.st.draft { background: var(--gold); }
+.form-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.panel select { font: inherit; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); }
+.panel .check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.search { width: 100%; max-width: 360px; }

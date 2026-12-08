@@ -15,6 +15,7 @@ extras.html     Extras list
 access.html     Plans (personal / class / per-seat school subscription), seat calculator, mock login + request
 print.html      Printed materials note
 contact.html    Contact form (mock)
+admin.html      Admin mock: requests, products + prices + upload, users, schools/seats
 assets/style.css
 assets/main.js
 ```
@@ -45,5 +46,7 @@ Note: Pages on a private repo needs a paid GitHub plan; otherwise make the repo 
    Watermark each page with the viewer's name. (Note: anything shown on screen can still be
    screenshotted; the goal is to prevent easy sharing, not make it impossible.)
 3. **Unlisted YouTube embeds** for the parasha page (swap the placeholder for an `iframe`).
-4. **Optional payments** (e.g. Stripe, or an Israeli provider such as Grow/Meshulam).
-5. Real content, logo and illustrations from Meir.
+4. **Real admin backend**: admin.html is UI only today. Needs an admin-only role, a database
+   (products, prices, users, schools, seats) and protected file upload.
+5. **Optional payments** (e.g. Stripe, or an Israeli provider such as Grow/Meshulam).
+6. Real content, logo and illustrations from Meir.
