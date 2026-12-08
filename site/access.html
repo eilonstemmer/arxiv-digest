@@ -56,6 +56,14 @@
           <label>סיסמה<input name="password" type="password" required autocomplete="current-password" dir="ltr"></label>
           <button class="btn" type="submit">כניסה</button>
           <p class="form-msg"></p>
+          <p class="small"><button type="button" class="linkish" id="forgot-open">שכחתי סיסמה</button></p>
+        </form>
+        <form class="panel" id="forgot-form" hidden>
+          <h2>איפוס סיסמה</h2>
+          <p class="muted small">נשלח אליכם קישור לבחירת סיסמה חדשה.</p>
+          <label>דוא״ל<input name="email" type="email" required autocomplete="email" dir="ltr"></label>
+          <button class="btn" type="submit">שליחת קישור</button>
+          <p class="form-msg"></p>
         </form>
         <form class="panel" id="register-form">
           <h2>הרשמה</h2>
@@ -63,6 +71,7 @@
           <label>דוא״ל<input name="email" type="email" required autocomplete="email" dir="ltr"></label>
           <label>סיסמה (8 תווים לפחות)<input name="password" type="password" required minlength="8" autocomplete="new-password" dir="ltr"></label>
           <label>קוד בית ספר <span class="muted">(אם קיבלתם מבית הספר; למורים יש קוד נפרד)</span><input name="code" placeholder="MEIR-XXXXXXXX" dir="ltr"></label>
+          <label class="check"><input type="checkbox" required> קראתי ואני מסכים/ה ל<a href="terms.html" target="_blank">תנאי השימוש</a> ול<a href="privacy.html" target="_blank">מדיניות הפרטיות</a></label>
           <button class="btn" type="submit">הרשמה</button>
           <p class="form-msg"></p>
         </form>
@@ -115,7 +124,7 @@
         <p>חומרי לימוד מאוירים מאת מאיר.</p>
       </div>
       <div class="foot-links">
-        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="print.html">חוברות מודפסות</a><a href="admin.html">ניהול</a>
+        <a href="students.html">לתלמידים</a><a href="teachers.html">למורים</a><a href="access.html">מנוי לבתי ספר</a><a href="print.html">חוברות מודפסות</a><a href="terms.html">תנאי שימוש</a><a href="privacy.html">פרטיות</a><a href="admin.html">ניהול</a>
       </div>
     </div>
     <div class="wrap fine">© מאיר · כל החומרים מוגנים בזכויות יוצרים ומיועדים לשימוש מורשה בלבד · אתר הדגמה, תוכן לדוגמה</div>

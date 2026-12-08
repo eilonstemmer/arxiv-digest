@@ -306,3 +306,8 @@ code { background: var(--bg); padding: 2px 8px; border-radius: 6px; direction: l
 @media print { body * { display: none !important; } body::before { content: "הדפסה אינה זמינה. לעותק מודפס: חומרים מאירים › חוברות מודפסות"; display: block; padding: 40px; font: 20px sans-serif; } }
 .viewer-page { width: min(94%, 720px); max-height: 80vh; }
 @media (max-width: 520px) { .buy-row { justify-content: center; text-align: center; } .buy-row .btn { flex: 1 1 100%; } }
+.legal { max-width: 760px; line-height: 1.75; }
+.legal h2 { font-size: 1.15rem; margin: 28px 0 6px; }
+.legal ul { padding-inline-start: 20px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; font-size: .9rem; }
+label.check input { width: auto; margin-top: 4px; }

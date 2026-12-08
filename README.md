@@ -30,6 +30,8 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=change-me uvicorn app.main:app --relo
 Env: `DATA_DIR` (database + page images, default ./data), `ADMIN_EMAIL`/`ADMIN_PASSWORD`
 (admin account; public signup can never become admin), `COOKIE_SECURE=1` behind HTTPS,
 `PAYMENTS=fake` turns on the demo pay button (off by default; never set it in production).
+Email (password reset): `ACS_CONNECTION_STRING`, `MAIL_FROM` (Azure Communication Services) and
+`PUBLIC_URL` for links. Without them, emails are only logged.
 `ADMIN_PASSWORD` is reapplied on every start: change it and restart to reset the admin password.
 
 Tests: `pip install pytest httpx && pytest tests`
@@ -78,5 +80,6 @@ curl -H "Authorization: Bearer $(az account get-access-token --query accessToken
   --data-binary @app.zip 'https://meirsmat15618.scm.azurewebsites.net/api/zipdeploy?isAsync=false'
 ```
 
-F1 limits: 60 CPU-minutes/day, sleeps when idle (first visit after idle is slow), no custom
-domain. Move to B1 (~$13/month) when Meir launches with a real domain.
+Plan: B1 (~$13/month) with Always On, so the 6-hourly backup runs and custom domains work.
+Email: `meir-acs` + `meir-email` (Azure-managed sender domain, pay per email) in the same group.
+Legal pages (`terms.html`, `privacy.html`) are drafts: fill the [bracketed] details and have a lawyer review.

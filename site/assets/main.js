@@ -147,6 +147,19 @@ const pages = {
       e.preventDefault();
       try { await api("/login", { json: formData(e.target) }); await done(); } catch (err) { say(e.target, err.message); }
     });
+    $("#forgot-open").addEventListener("click", () => {
+      const f = $("#forgot-form");
+      f.hidden = false;
+      f.email.value = $("#login-form").email.value;
+      f.scrollIntoView({ behavior: "smooth" });
+    });
+    $("#forgot-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/forgot", { json: formData(e.target) });
+        say(e.target, "אם הכתובת רשומה, נשלח אליה קישור לאיפוס. בדקו גם בתיקיית הספאם.", true);
+      } catch (err) { say(e.target, err.message); }
+    });
     $("#register-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const d = formData(e.target);
@@ -181,6 +194,18 @@ const pages = {
       try {
         await checkout({ kind: "print", product_id: +d.product_id, qty: +d.qty,
           shipping: { name: d.name, phone: d.phone, address: d.address, city: d.city } });
+      } catch (err) { say(form, err.message); }
+    });
+  },
+
+  async reset() {
+    const form = $("#reset-form");
+    const token = new URLSearchParams(location.search).get("t") || "";
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/reset", { json: { token, password: form.password.value } });
+        location.href = "access.html#account";
       } catch (err) { say(form, err.message); }
     });
   },

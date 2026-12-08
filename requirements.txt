@@ -5,3 +5,4 @@ email-validator
 pymupdf
 pillow
 azure-storage-blob
+azure-communication-email

@@ -18,7 +18,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Respon
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field
 
-from app import render
+from app import mail, render
 from app.storage import Store
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +29,8 @@ BACKUP_HOURS = 6
 PAYMENTS = os.environ.get("PAYMENTS", "off")  # "fake" = demo pay button; must be set explicitly, never in production
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
 SESSION_DAYS = 30
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://localhost:8000").rstrip("/")  # links in emails
+RESET_MINUTES = 60
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schools(
@@ -60,6 +62,8 @@ CREATE TABLE IF NOT EXISTS videos(
   minutes INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 1,
   created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS resets(
+  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires TEXT NOT NULL);
 """
 DEFAULT_SETTINGS = {"seat_price": "100", "min_seats": "3"}
 
@@ -323,6 +327,58 @@ def login(body: Login, request: Request, resp: Response, con=Depends(db)):
     if not user["active"]:
         raise HTTPException(403, "החשבון מושהה")
     start_session(con, resp, user["id"])
+    return me_json(con, user)
+
+
+class Forgot(BaseModel):
+    email: EmailStr
+
+
+class Reset(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
+
+
+def sha(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+@app.post("/api/forgot")
+def forgot(body: Forgot, request: Request, con=Depends(db)):
+    """Email a one-time reset link. Same answer whether or not the address exists."""
+    email = body.email.lower()
+    keys = {"f:" + email: 3, "fip:" + (request.client.host if request.client else "?"): 10}
+    if any(too_many(k, n) for k, n in keys.items()):
+        raise HTTPException(429, "יותר מדי בקשות. נסו שוב בעוד 15 דקות.")
+    for k in keys:
+        FAILS.setdefault(k, []).append(time.time())
+    user = con.execute("SELECT * FROM users WHERE email = ? AND active = 1", (email,)).fetchone()
+    if user:
+        token = secrets.token_urlsafe(32)
+        expires = (dt.datetime.now(dt.UTC) + dt.timedelta(minutes=RESET_MINUTES)).isoformat()
+        con.execute("DELETE FROM resets WHERE user_id = ?", (user["id"],))
+        con.execute("INSERT INTO resets VALUES (?, ?, ?)", (sha(token), user["id"], expires))
+        con.commit()
+        mail.send(email, "איפוס סיסמה · חומרים מאירים",
+                  f"שלום {user['name']},\n\nלבחירת סיסמה חדשה לחצו על הקישור (בתוקף לשעה):\n"
+                  f"{PUBLIC_URL}/reset.html?t={token}\n\nאם לא ביקשתם איפוס, אפשר להתעלם מההודעה.\n\nחומרים מאירים")
+    return {"ok": True}
+
+
+@app.post("/api/reset")
+def reset(body: Reset, resp: Response, con=Depends(db)):
+    row = con.execute("SELECT * FROM resets WHERE token_hash = ?", (sha(body.token),)).fetchone()
+    if not row or row["expires"] < dt.datetime.now(dt.UTC).isoformat():
+        raise HTTPException(400, "הקישור לא תקין או שפג תוקפו. בקשו קישור חדש.")
+    uid = row["user_id"]
+    con.execute("UPDATE users SET pw = ? WHERE id = ?", (hash_pw(body.password), uid))
+    con.execute("DELETE FROM resets WHERE user_id = ?", (uid,))
+    con.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))  # log out everywhere
+    user = con.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+    if not user["active"]:
+        raise HTTPException(403, "החשבון מושהה")
+    FAILS.pop("e:" + user["email"], None)
+    start_session(con, resp, uid)
     return me_json(con, user)
 
 

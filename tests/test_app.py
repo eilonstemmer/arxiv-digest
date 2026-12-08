@@ -167,3 +167,21 @@ def test_login_rate_limit_and_headers(mod):
     assert [c.post("/api/login", json=bad).status_code for _ in range(6)] == [401] * 5 + [429]
     r = c.get("/index.html")
     assert r.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in r.headers["content-security-policy"]
+
+
+def test_password_reset(mod):
+    from app import mail
+    mail.OUTBOX.clear()
+    c = client(mod)
+    reg(c, "forgot@example.com")
+    assert c.post("/api/forgot", json={"email": "nobody@example.com"}).status_code == 200  # no leak
+    assert mail.OUTBOX == []
+    assert c.post("/api/forgot", json={"email": "forgot@example.com"}).status_code == 200
+    link = mail.OUTBOX[-1]["text"].split("reset.html?t=")[1].split()[0]
+    assert c.post("/api/reset", json={"token": "x" * 40, "password": "newpassword"}).status_code == 400
+    r = c.post("/api/reset", json={"token": link, "password": "newpassword"})
+    assert r.status_code == 200 and r.json()["user"]["email"] == "forgot@example.com"
+    assert c.post("/api/reset", json={"token": link, "password": "another-pass"}).status_code == 400  # one use
+    d = TestClient(mod.app)
+    assert d.post("/api/login", json={"email": "forgot@example.com", "password": "password1"}).status_code == 401
+    assert d.post("/api/login", json={"email": "forgot@example.com", "password": "newpassword"}).status_code == 200
