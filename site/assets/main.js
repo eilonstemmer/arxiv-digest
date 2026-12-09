@@ -66,11 +66,11 @@ function coverHtml(p) {
 function card(p) {
   const digital = p.access
     ? `<div class="buy-row"><span>דיגיטלי · <b>יש לך גישה</b></span><a class="btn" href="viewer.html?id=${p.id}&project=1">▶ הקרנה בכיתה</a><a class="btn ghost" href="viewer.html?id=${p.id}">צפייה</a></div>`
-    : p.price > 0
-      ? `<div class="buy-row"><span>דיגיטלי <b>${nis(p.price)}</b></span><button class="btn" data-buy="${p.id}">קבלת גישה</button></div>`
-      : `<div class="buy-row"><span>כלול במנוי בית ספר</span><a class="btn ghost" href="access.html#plans">למנוי</a></div>`;
+    : p.in_sub
+      ? `<div class="buy-row"><span>דיגיטלי · כלול במנוי בית ספר</span><a class="btn ghost" href="access.html#plans">למנוי</a></div>`
+      : "";
   const printed = p.print_price != null
-    ? `<div class="buy-row"><span>מודפס <b>${nis(p.print_price)}</b></span><a class="btn ghost" href="print.html?product=${p.id}">הזמנת הדפסה</a></div>`
+    ? `<div class="buy-row"><span>מודפס <b>${nis(p.print_price)}</b> <small class="muted">+ עותק דיגיטלי להקרנה</small></span><a class="btn" href="print.html?product=${p.id}">הזמנה</a></div>`
     : "";
   return `<article class="product">
     ${p.badge ? `<span class="badge-dot">${esc(p.badge)}</span>` : ""}
@@ -87,11 +87,6 @@ async function fillGrids() {
     if (g.dataset.limit) items = items.slice(0, +g.dataset.limit);
     g.innerHTML = items.length ? items.map(card).join("") : '<p class="muted">אין עדיין פריטים.</p>';
   }
-  $$("[data-buy]").forEach((b) => b.addEventListener("click", async () => {
-    b.disabled = true;
-    try { await checkout({ kind: "digital", product_id: +b.dataset.buy }); }
-    catch (e) { alert(e.message); b.disabled = false; }
-  }));
 }
 
 // ---------- pages ----------
@@ -293,14 +288,14 @@ const pages = {
     // --- purchases ---
     const orders = await api("/me/purchases");
     const kindName = { digital: "גישה דיגיטלית", print: "חוברת מודפסת", subscription: "מנוי בית ספר", seats: "מקומות נוספים" };
-    const status = { paid: "שולם", shipped: "נשלח" };
+    const status = { awaiting: "ממתין לאישור העברה", paid: "שולם", shipped: "נשלח" };
     $("#purchases-body").innerHTML = orders.length
       ? `<table class="tbl"><thead><tr><th>תאריך</th><th>מה</th><th>סכום</th><th>סטטוס</th><th></th></tr></thead><tbody>
         ${orders.map((o) => `<tr><td>${esc((o.created || "").slice(0, 10))}</td>
           <td>${kindName[o.kind]}${o.payload.title ? ": " + esc(o.payload.title) : ""}${o.payload.qty ? " × " + o.payload.qty : ""}${o.payload.seats ? ` · ${o.payload.seats} מקומות` : ""}</td>
           <td>${nis(o.amount)}${o.coupon ? ` <span class="muted small">(${esc(o.coupon)})</span>` : ""}</td>
-          <td>${o.kind === "print" ? status[o.status] || "" : "שולם"}</td>
-          <td>${o.kind === "digital" ? `<a href="viewer.html?id=${o.payload.product_id}&project=1">הקרנה</a>` : ""}</td></tr>`).join("")}
+          <td>${status[o.status] || ""}</td>
+          <td>${o.payload.product_id && o.status !== "awaiting" ? `<a href="viewer.html?id=${o.payload.product_id}&project=1">הקרנה</a>` : ""}</td></tr>`).join("")}
         </tbody></table>`
       : '<p class="muted">אין עדיין רכישות. <a href="students.html">לחוברות</a></p>';
 
@@ -332,23 +327,22 @@ const pages = {
     if (!loggedIn()) return goLogin();
     let o;
     try { o = await api("/orders/" + id); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
-    const what = { digital: "גישה דיגיטלית: " + (o.payload.title || ""), print: `עותק מודפס: ${o.payload.title} × ${o.payload.qty}`,
+    const what = { print: `עותק מודפס + דיגיטלי: ${o.payload.title} × ${o.payload.qty}`,
       subscription: `מנוי שנתי: ${o.payload.school_name} · ${o.payload.seats} מקומות`, seats: `${o.payload.seats} מקומות נוספים` }[o.kind];
     const after = () => {
-      if (o.kind === "digital") location.href = "viewer.html?id=" + o.payload.product_id;
-      else if (o.kind === "print") box.innerHTML = '<h2>תודה! ההזמנה התקבלה</h2><p>החוברות יישלחו אליכם תוך כ־10 ימי עסקים.</p><a class="btn" href="students.html">חזרה לחוברות</a>';
+      if (o.status === "awaiting") {
+        box.innerHTML = `<h2>תודה! קיבלנו את ההודעה על ההעברה</h2>
+          <p>מספר הזמנה <b>${o.id}</b>. ${o.kind === "print"
+            ? "כשההעברה תאושר, העותק הדיגיטלי ייפתח בחשבון שלכם והחוברות יישלחו אליכם."
+            : "כשההעברה תאושר, המנוי ייפתח בחשבון שלכם."}</p>
+          <a class="btn" href="account.html">להגדרות החשבון</a>`;
+      } else if (o.kind === "print") location.href = "viewer.html?id=" + o.payload.product_id;
       else location.href = "account.html";
     };
     if (o.status !== "pending") return after();
 
-    // The payment form lives in an iframe: today a demo frame, later the provider's hosted page.
-    // The frame tells this page it is done with postMessage({type: "meir-paid"}).
-    window.addEventListener("message", async (e) => {
-      if (e.origin !== location.origin || e.data?.type !== "meir-paid") return;
-      o = await api("/orders/" + id);
-      if (o.status !== "pending") { await loadMe(); after(); }
-    });
-
+    const b = o.bank || {};
+    const row = (k, v) => (v ? `<div class="sum-row"><span>${k}</span><b dir="ltr">${esc(v)}</b></div>` : "");
     function render() {
       box.classList.add("checkout");
       box.innerHTML = `<h2>סיכום הזמנה</h2>
@@ -361,17 +355,26 @@ const pages = {
           <p class="form-msg"></p></form>`}
         <div class="pay-area">${o.amount === 0
           ? `<p>הקופון מכסה את כל הסכום. אין צורך בתשלום.</p><button class="btn" id="free-btn">אישור הזמנה</button>`
-          : o.payment_frame
-            ? `<iframe class="pay-frame" src="${o.payment_frame}" title="טופס תשלום"></iframe>`
-            : `<p class="err">התשלום עדיין לא זמין. נסו שוב מאוחר יותר.</p>`}</div>
-        <p class="muted small center">🔒 התשלום מתבצע בדף מאובטח של חברת הסליקה. איננו שומרים פרטי כרטיס.</p>`;
+          : b.bank_account
+            ? `<h3>תשלום בהעברה בנקאית</h3>
+              <div class="bank-box">${row("שם המוטב", b.bank_holder)}${row("בנק", b.bank_name)}${row("סניף", b.bank_branch)}${row("מספר חשבון", b.bank_account)}
+                <div class="sum-row"><span>בהערה להעברה כתבו</span><b>הזמנה ${o.id}</b></div></div>
+              ${b.bank_note ? `<p class="muted small">${esc(b.bank_note)}</p>` : ""}
+              <button class="btn" id="sent-btn">ביצעתי את ההעברה</button>
+              <p class="muted small">אחרי שההעברה תתקבל ונאשר אותה, ${o.kind === "print" ? "העותק הדיגיטלי ייפתח בחשבון וההזמנה תישלח" : "המנוי ייפתח בחשבון"}.</p>`
+            : `<p class="err">התשלום עדיין לא זמין. נסו שוב מאוחר יותר.</p>`}</div>`;
       $("#coupon-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
-        try { o = await api(`/orders/${id}/coupon`, { json: { code: e.target.code.value } }); render(); }
+        try { o = { ...(await api(`/orders/${id}/coupon`, { json: { code: e.target.code.value } })), bank: o.bank }; render(); }
         catch (err) { say(e.target, err.message); }
       });
-      $("#coupon-x")?.addEventListener("click", async () => { o = await api(`/orders/${id}/coupon`, { method: "DELETE" }); render(); });
-      $("#free-btn")?.addEventListener("click", async () => { await api("/pay/free/" + id, { method: "POST" }); await loadMe(); after(); });
+      $("#coupon-x")?.addEventListener("click", async () => { o = { ...(await api(`/orders/${id}/coupon`, { method: "DELETE" })), bank: o.bank }; render(); });
+      $("#free-btn")?.addEventListener("click", async () => { await api("/pay/free/" + id, { method: "POST" }); await loadMe(); o.status = "paid"; after(); });
+      $("#sent-btn")?.addEventListener("click", async (e) => {
+        e.target.disabled = true;
+        try { o = await api(`/orders/${id}/transferred`, { method: "POST" }); after(); }
+        catch (err) { alert(err.message); e.target.disabled = false; }
+      });
     }
     render();
   },

@@ -26,7 +26,6 @@ DATA = Path(os.environ.get("DATA_DIR", ROOT / "data"))
 PAGES = DATA / "pages"  # used only when Blob storage is not configured
 STORE: Store | None = None
 BACKUP_HOURS = 6
-PAYMENTS = os.environ.get("PAYMENTS", "off")  # "fake" = demo pay button; must be set explicitly, never in production
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "0") == "1"
 SESSION_DAYS = 30
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://localhost:8000").rstrip("/")  # links in emails
@@ -71,6 +70,8 @@ CREATE TABLE IF NOT EXISTS resets(
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires TEXT NOT NULL);
 """
 DEFAULT_SETTINGS = {"seat_price": "100", "min_seats": "3"}
+# Bank-transfer details shown at checkout (text, set by the admin).
+BANK_FIELDS = ("bank_holder", "bank_name", "bank_branch", "bank_account", "bank_note")
 
 
 # ---------- database ----------
@@ -105,7 +106,7 @@ def init_db() -> None:
     for col, decl in (("base", "INTEGER"), ("coupon", "TEXT"), ("discount", "INTEGER NOT NULL DEFAULT 0")):
         if col not in order_cols:
             con.execute(f"ALTER TABLE orders ADD COLUMN {col} {decl}")
-    for k, v in DEFAULT_SETTINGS.items():
+    for k, v in DEFAULT_SETTINGS.items() | {k: "" for k in BANK_FIELDS}.items():
         con.execute("INSERT OR IGNORE INTO settings VALUES (?, ?)", (k, v))
     con.commit()
     from app.seed import ensure_admin, seed_if_empty
@@ -119,6 +120,10 @@ def init_db() -> None:
 
 def setting(con: sqlite3.Connection, key: str) -> int:
     return int(con.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()[0])
+
+
+def bank(con: sqlite3.Connection) -> dict[str, str]:
+    return {k: con.execute("SELECT value FROM settings WHERE key = ?", (k,)).fetchone()[0] for k in BANK_FIELDS}
 
 
 def today() -> str:
@@ -631,7 +636,7 @@ class Shipping(BaseModel):
 
 
 class Checkout(BaseModel):
-    kind: str  # digital | print | subscription | seats
+    kind: str  # print | subscription | seats
     product_id: int | None = None
     qty: int = Field(1, ge=1, le=500)
     seats: int = Field(0, ge=0, le=5000)
@@ -642,19 +647,14 @@ class Checkout(BaseModel):
 @app.post("/api/checkout")
 def checkout(body: Checkout, con=Depends(db), user=Depends(require_user)):
     payload: dict[str, Any] = {}
-    if body.kind in ("digital", "print"):
+    if body.kind == "print":  # a printed copy also gives its digital version (for projecting)
         p = get_product(con, body.product_id or 0, user)
-        if body.kind == "digital":
-            if can_view(con, user, p):
-                raise HTTPException(400, "כבר יש לך גישה לחוברת זו")
-            amount = p["price"]
-        else:
-            if p["print_price"] is None:
-                raise HTTPException(400, "אין גרסה מודפסת לחוברת זו")
-            if body.shipping is None:
-                raise HTTPException(400, "חסרים פרטי משלוח")
-            amount = p["print_price"] * body.qty
-            payload.update(qty=body.qty, shipping=body.shipping.model_dump())
+        if p["print_price"] is None:
+            raise HTTPException(400, "אין גרסה מודפסת לחוברת זו")
+        if body.shipping is None:
+            raise HTTPException(400, "חסרים פרטי משלוח")
+        amount = p["print_price"] * body.qty
+        payload.update(qty=body.qty, shipping=body.shipping.model_dump())
         payload.update(product_id=p["id"], title=f"{p['title']} {p['subtitle']}".strip())
     elif body.kind == "subscription":
         if user["school_id"] is not None:
@@ -688,20 +688,29 @@ def own_order(con: sqlite3.Connection, oid: int, user: sqlite3.Row) -> sqlite3.R
 
 @app.get("/api/orders/{oid}")
 def order(oid: int, con=Depends(db), user=Depends(require_user)):
-    return order_json(own_order(con, oid, user))
+    return order_json(own_order(con, oid, user)) | {"bank": bank(con)}
+
+
+@app.post("/api/orders/{oid}/transferred")
+def order_transferred(oid: int, con=Depends(db), user=Depends(require_user)):
+    """The buyer reports a bank transfer; the admin confirms it when the money arrives."""
+    o = own_order(con, oid, user)
+    if o["status"] == "pending":
+        if o["amount"] == 0:
+            raise HTTPException(400, "אין צורך בהעברה")
+        con.execute("UPDATE orders SET status = 'awaiting' WHERE id = ?", (oid,))
+    return order_json(con.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone())
 
 
 def order_json(o: sqlite3.Row) -> dict[str, Any]:
     return {"id": o["id"], "kind": o["kind"], "amount": o["amount"], "status": o["status"],
             "base": o["base"] if o["base"] is not None else o["amount"], "coupon": o["coupon"],
-            "discount": o["discount"], "payload": json.loads(o["payload"]),
-            # Where the payment form comes from. A real provider's hosted page URL goes here later.
-            "payment_frame": f"/pay-frame.html?order={o['id']}" if PAYMENTS == "fake" else None}
+            "discount": o["discount"], "payload": json.loads(o["payload"])}
 
 
 # ---------- coupons ----------
 
-COUPON_APPLIES = {"all", "digital", "print", "subscription"}  # subscription covers added seats too
+COUPON_APPLIES = {"all", "print", "subscription"}  # subscription covers added seats too
 
 
 def coupon_discount(c: sqlite3.Row, kind: str, base: int) -> int:
@@ -770,9 +779,9 @@ def new_code(con: sqlite3.Connection, prefix: str = "MEIR-") -> str:
 
 
 def fulfill(con: sqlite3.Connection, o: sqlite3.Row) -> None:
-    """Apply a paid order. Called by the payment confirmation (fake now, provider webhook later)."""
+    """Apply a paid order: the admin confirms the bank transfer (or a coupon made it free)."""
     data = json.loads(o["payload"])
-    if o["kind"] == "digital":
+    if o["kind"] in ("digital", "print"):  # print: also the digital copy; shipping is done by hand
         con.execute("INSERT OR IGNORE INTO purchases(user_id, product_id, amount) VALUES (?, ?, ?)",
                     (o["user_id"], data["product_id"], o["amount"]))
     elif o["kind"] == "subscription":
@@ -784,20 +793,27 @@ def fulfill(con: sqlite3.Connection, o: sqlite3.Row) -> None:
     elif o["kind"] == "seats":
         user = con.execute("SELECT * FROM users WHERE id = ?", (o["user_id"],)).fetchone()
         con.execute("UPDATE schools SET seats = seats + ? WHERE id = ?", (data["seats"], user["school_id"]))
-    # print: nothing automatic; it waits in the admin print-orders list.
     if o["coupon"]:
         con.execute("UPDATE coupons SET used = used + 1 WHERE code = ?", (o["coupon"],))
     con.execute("UPDATE orders SET status = 'paid' WHERE id = ?", (o["id"],))
 
 
-@app.post("/api/pay/fake/{oid}")
-def fake_pay(oid: int, con=Depends(db), user=Depends(require_user)):
-    if PAYMENTS != "fake":
+@app.post("/api/admin/orders/{oid}/confirm")
+def admin_confirm_order(oid: int, con=Depends(db), _=Depends(require_admin)):
+    """The transfer arrived: open the subscription / digital copy."""
+    o = con.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone()
+    if not o:
         raise HTTPException(404)
-    o = own_order(con, oid, user)
-    if o["status"] == "pending":
+    if o["status"] in ("pending", "awaiting"):
         fulfill(con, o)
-    return me_json(con, con.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone())
+    return {"ok": True}
+
+
+@app.post("/api/admin/orders/{oid}/reject")
+def admin_reject_order(oid: int, con=Depends(db), _=Depends(require_admin)):
+    """No transfer arrived: drop the order back to unpaid."""
+    con.execute("UPDATE orders SET status = 'pending' WHERE id = ? AND status = 'awaiting'", (oid,))
+    return {"ok": True}
 
 
 # ---------- admin ----------
@@ -811,7 +827,8 @@ def admin_overview(con=Depends(db), _=Depends(require_admin)):
            FROM orders o JOIN users u ON u.id = o.user_id WHERE o.status != 'pending'
            ORDER BY o.id DESC LIMIT 20""").fetchall()
     return {
-        "revenue_month": one("SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status != 'pending' AND created LIKE ?", month + "%"),
+        "revenue_month": one("SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status IN ('paid', 'shipped') AND created LIKE ?", month + "%"),
+        "awaiting": one("SELECT COUNT(*) FROM orders WHERE status = 'awaiting'"),
         "users": one("SELECT COUNT(*) FROM users"),
         "schools": one("SELECT COUNT(*) FROM schools WHERE expires >= ?", today()),
         "print_open": one("SELECT COUNT(*) FROM orders WHERE kind = 'print' AND status = 'paid'"),
@@ -908,7 +925,7 @@ def admin_orders(kind: str | None = None, con=Depends(db), _=Depends(require_adm
 def admin_update_order(oid: int, body: dict[str, Any], con=Depends(db), _=Depends(require_admin)):
     if body.get("status") not in ("paid", "shipped"):
         raise HTTPException(400)
-    con.execute("UPDATE orders SET status = ? WHERE id = ? AND status != 'pending'", (body["status"], oid))
+    con.execute("UPDATE orders SET status = ? WHERE id = ? AND status IN ('paid', 'shipped')", (body["status"], oid))
     return {"ok": True}
 
 
@@ -1032,7 +1049,15 @@ def admin_settings(body: dict[str, Any], con=Depends(db), _=Depends(require_admi
     for k in DEFAULT_SETTINGS:
         if k in body:
             con.execute("UPDATE settings SET value = ? WHERE key = ?", (str(max(1, int(body[k]))), k))
-    return public_settings(con)
+    for k in BANK_FIELDS:
+        if k in body:
+            con.execute("UPDATE settings SET value = ? WHERE key = ?", (str(body[k]).strip()[:200], k))
+    return public_settings(con) | bank(con)
+
+
+@app.get("/api/admin/settings")
+def admin_get_settings(con=Depends(db), _=Depends(require_admin)):
+    return public_settings(con) | bank(con)
 
 
 @app.get("/api/admin/videos")

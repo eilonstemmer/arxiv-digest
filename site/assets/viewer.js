@@ -24,8 +24,8 @@ document.addEventListener("me-ready", async () => {
   if (!loggedIn()) return lock(`<p>יש להתחבר כדי לצפות.</p><button class="btn" onclick="goLogin()">כניסה</button>`);
   if (!p.access) {
     return lock(`<p>אין לך עדיין גישה לחוברת זו.</p>
-      ${p.price > 0 ? `<button class="btn" id="buy-now">קבלת גישה ${nis(p.price)}</button>` : ""}
-      <a class="btn ghost" href="access.html#plans">מנוי בית ספר</a>`), $("#buy-now")?.addEventListener("click", () => checkout({ kind: "digital", product_id: id }));
+      ${p.print_price != null ? `<a class="btn" href="print.html?product=${id}">הזמנת עותק מודפס (כולל דיגיטלי)</a>` : ""}
+      <a class="btn ghost" href="access.html#plans">מנוי בית ספר</a>`);
   }
   $("#v-project").hidden = false;
   $("#v-hint").hidden = false;

@@ -12,7 +12,6 @@ def mod(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("ADMIN_EMAIL", "admin@example.com")
     monkeypatch.setenv("ADMIN_PASSWORD", "admin-pass-123")
-    monkeypatch.setenv("PAYMENTS", "fake")
     import app.main
     return importlib.reload(app.main)
 
@@ -30,11 +29,22 @@ def reg(c, email, code=None, role="student"):
     return r.json()
 
 
+SHIP = {"name": "aa bb", "phone": "0501234567", "address": "הרצל 1", "city": "חיפה"}
+
+
+def admin(c):
+    a = TestClient(c.app)
+    assert a.post("/api/login", json={"email": "admin@example.com", "password": "admin-pass-123"}).status_code == 200
+    return a
+
+
 def pay(c, body):
+    """Checkout, report the bank transfer, admin confirms it."""
     r = c.post("/api/checkout", json=body)
     assert r.status_code == 200, r.text
     oid = r.json()["order_id"]
-    assert c.post(f"/api/pay/fake/{oid}").status_code == 200
+    assert c.post(f"/api/orders/{oid}/transferred").json()["status"] == "awaiting"
+    assert admin(c).post(f"/api/admin/orders/{oid}/confirm").status_code == 200
     return r.json()
 
 
@@ -47,17 +57,40 @@ def test_seed_and_public_catalogue(mod):
     assert c.get("/api/videos").json()["videos"][0]["youtube_id"] is None
 
 
-def test_buy_single_booklet_gives_access_to_that_one_only(mod):
+def test_print_order_gives_digital_copy_after_admin_confirms(mod):
     c = client(mod)
     reg(c, "a@example.com")
-    ps = c.get("/api/products?kind=booklet").json()
-    assert c.get(f"/api/view/{ps[0]['id']}/1").status_code == 403
-    pay(c, {"kind": "digital", "product_id": ps[0]["id"]})
+    ps = [p for p in c.get("/api/products?kind=booklet").json() if p["print_price"] is not None]
+    assert c.post("/api/checkout", json={"kind": "digital", "product_id": ps[0]["id"]}).status_code == 400  # no digital sales
+    o = c.post("/api/checkout", json={"kind": "print", "product_id": ps[0]["id"], "qty": 80, "shipping": SHIP}).json()
+    assert o["amount"] == ps[0]["print_price"] * 80
+    c.post(f"/api/orders/{o['order_id']}/transferred")
+    assert c.get(f"/api/view/{ps[0]['id']}/1").status_code == 403  # not until the admin confirms
+    assert c.get("/api/me/purchases").json()[0]["status"] == "awaiting"
+    a = admin(c)
+    assert c.post(f"/api/admin/orders/{o['order_id']}/confirm").status_code == 403  # buyer can't confirm
+    assert a.post(f"/api/admin/orders/{o['order_id']}/confirm").status_code == 200
     r = c.get(f"/api/view/{ps[0]['id']}/1")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
     assert "no-store" in r.headers["cache-control"]
     assert c.get(f"/api/view/{ps[1]['id']}/1").status_code == 403
-    assert c.post("/api/checkout", json={"kind": "digital", "product_id": ps[0]["id"]}).status_code == 400
+    assert [x["status"] for x in a.get("/api/admin/orders?kind=print").json()] == ["paid"]  # now in the shipping list
+
+
+def test_bank_details_and_reject(mod):
+    c = client(mod)
+    reg(c, "bank@example.com")
+    a = admin(c)
+    assert c.put("/api/admin/settings", json={"bank_account": "1"}).status_code == 403
+    a.put("/api/admin/settings", json={"bank_holder": "מאיר", "bank_name": "לאומי (10)", "bank_branch": "800", "bank_account": "12345"})
+    o = c.post("/api/checkout", json={"kind": "subscription", "seats": 3, "school_name": "x y"}).json()
+    got = c.get(f"/api/orders/{o['order_id']}").json()
+    assert got["bank"]["bank_account"] == "12345" and got["bank"]["bank_holder"] == "מאיר"
+    c.post(f"/api/orders/{o['order_id']}/transferred")
+    assert a.get("/api/admin/overview").json()["awaiting"] == 1
+    assert a.post(f"/api/admin/orders/{o['order_id']}/reject").status_code == 200
+    assert c.get(f"/api/orders/{o['order_id']}").json()["status"] == "pending"
+    assert c.get("/api/me").json()["school"] is None
 
 
 def test_subscription_seats_cap_and_teacher_area(mod):
@@ -134,16 +167,6 @@ def test_signup_cannot_become_admin(mod):
     assert c.get("/api/admin/users").status_code == 403
 
 
-def test_fake_pay_off_by_default(mod, monkeypatch):
-    monkeypatch.delenv("PAYMENTS")
-    import app.main
-    m = importlib.reload(app.main)
-    c = client(m)
-    reg(c, "nopay@example.com")
-    oid = c.post("/api/checkout", json={"kind": "digital", "product_id": 1}).json()["redirect"].split("=")[1]
-    assert c.post(f"/api/pay/fake/{oid}").status_code == 404
-
-
 def test_admin_password_follows_env(mod, monkeypatch):
     client(mod)  # creates admin with admin-pass-123
     monkeypatch.setenv("ADMIN_PASSWORD", "new-pass-456")
@@ -207,7 +230,7 @@ def test_coupons(mod):
     reg(u, "coupon@example.com")
     assert u.post("/api/admin/coupons", json={"value": 10}).status_code == 403  # not admin
     codes = a.post("/api/admin/coupons", json={"prefix": "purim", "count": 3, "kind": "percent", "value": 50,
-                                               "applies": "digital", "max_uses": 1}).json()["codes"]
+                                               "applies": "print", "max_uses": 1}).json()["codes"]
     assert len(set(codes)) == 3 and all(c.startswith("PURIM-") for c in codes)
     assert a.post("/api/admin/coupons", json={"code": "free100", "kind": "percent", "value": 100}).status_code == 200
     assert a.post("/api/admin/coupons", json={"code": "FREE100", "value": 5}).status_code == 400  # duplicate
@@ -215,31 +238,30 @@ def test_coupons(mod):
     assert a.post("/api/admin/coupons", json={"value": 150}).status_code == 400  # >100%
 
     ps = u.get("/api/products?kind=booklet").json()
-    o = u.post("/api/checkout", json={"kind": "digital", "product_id": ps[0]["id"]}).json()
+    ps = [p for p in ps if p["print_price"] is not None]
+    o = u.post("/api/checkout", json={"kind": "print", "product_id": ps[0]["id"], "qty": 1, "shipping": SHIP}).json()
     price = o["amount"]
     r = u.post(f"/api/orders/{o['order_id']}/coupon", json={"code": codes[0].lower()})
     assert r.status_code == 200 and r.json()["amount"] == price - price * 50 // 100 and r.json()["discount"] > 0
     assert u.post(f"/api/pay/free/{o['order_id']}").status_code == 400  # still costs money
     assert u.delete(f"/api/orders/{o['order_id']}/coupon").json()["amount"] == price  # remove restores
     u.post(f"/api/orders/{o['order_id']}/coupon", json={"code": codes[0]})
-    assert u.post(f"/api/pay/fake/{o['order_id']}").status_code == 200
+    u.post(f"/api/orders/{o['order_id']}/transferred")
+    assert a.post(f"/api/admin/orders/{o['order_id']}/confirm").status_code == 200
     # single-use coupon is now spent
-    o2 = u.post("/api/checkout", json={"kind": "digital", "product_id": ps[1]["id"]}).json()
+    o2 = u.post("/api/checkout", json={"kind": "print", "product_id": ps[1]["id"], "qty": 1, "shipping": SHIP}).json()
     assert u.post(f"/api/orders/{o2['order_id']}/coupon", json={"code": codes[0]}).status_code == 400
     assert u.post(f"/api/orders/{o2['order_id']}/coupon", json={"code": "OLD"}).status_code == 400  # expired
     assert u.post(f"/api/orders/{o2['order_id']}/coupon", json={"code": "NOPE"}).status_code == 400
     # wrong purchase type
-    p = u.post("/api/checkout", json={"kind": "print", "product_id": ps[1]["id"], "qty": 1, "shipping": {
-        "name": "aa bb", "phone": "0501234567", "address": "הרצל 1", "city": "חיפה"}}).json()
+    p = u.post("/api/checkout", json={"kind": "subscription", "seats": 3, "school_name": "x y"}).json()
     assert u.post(f"/api/orders/{p['order_id']}/coupon", json={"code": codes[1]}).status_code == 400
-    # 100% coupon: confirm without payment, even with demo payments off
-    mod.PAYMENTS = "off"
+    # 100% coupon: confirm without payment
     assert u.post(f"/api/orders/{o2['order_id']}/coupon", json={"code": "FREE100"}).json()["amount"] == 0
     assert u.post(f"/api/pay/free/{o2['order_id']}").status_code == 200
     assert u.get(f"/api/products/{ps[1]['id']}").json()["access"]
     used = {c["code"]: c["used"] for c in a.get("/api/admin/coupons").json()}
     assert used[codes[0]] == 1 and used["FREE100"] == 1
-    assert u.get(f"/api/orders/{o2['order_id']}").json()["payment_frame"] is None  # no frame without provider
 
 
 def login(c, email, pw="password1"):
@@ -262,7 +284,7 @@ def test_account_settings(mod):
     assert c.post("/api/me/leave").json()["user"]["role"] == "member"
     assert c.post("/api/me/join", json={"code": "MEIR-T-DEMO"}).json()["user"]["role"] == "teacher"
     c.post("/api/me/leave")
-    pay(c, {"kind": "digital", "product_id": c.get("/api/products").json()[0]["id"]})
+    pay(c, {"kind": "print", "product_id": next(p["id"] for p in c.get("/api/products").json() if p["print_price"]), "shipping": SHIP})
     assert len(c.get("/api/me/purchases").json()) == 1
 
 

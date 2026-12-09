@@ -16,7 +16,7 @@ document.addEventListener("me-ready", async () => {
   appEl.hidden = false;
 
   const kindName = { booklet: "חוברת", teacher: "למורה", extra: "תוספת" };
-  const orderName = { digital: "גישה דיגיטלית", print: "מודפס", subscription: "מנוי", seats: "מקומות נוספים" };
+  const orderName = { digital: "גישה דיגיטלית", print: "מודפס + דיגיטלי", subscription: "מנוי", seats: "מקומות נוספים" };
   const roleName = { admin: "מנהל", coordinator: "רכז", teacher: "מורה", student: "תלמיד", member: "אישי" };
   const date = (s) => (s || "").slice(0, 10);
   const table = (head, rows) => `<table class="tbl"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${head.length}" class="muted">אין נתונים</td></tr>`}</tbody></table>`;
@@ -28,7 +28,7 @@ document.addEventListener("me-ready", async () => {
   const revert = (inp) => { if (inp.type === "checkbox") inp.checked = inp.defaultChecked; else inp.value = inp.defaultValue; };
   const keep = (inp) => { if (inp.type === "checkbox") inp.defaultChecked = inp.checked; else inp.defaultValue = inp.value; };
   const shown = (inp) => inp.type === "checkbox" ? (inp.checked ? "כן" : "לא") : inp.value === "" ? "ללא" : inp.value;
-  const fieldName = { price: "מחיר דיגיטלי", print_price: "מחיר מודפס", in_sub: "כלול במנוי", published: "מפורסם", seats: "מספר מקומות", expires: "תוקף" };
+  const fieldName = { print_price: "מחיר מודפס", in_sub: "כלול במנוי", published: "מפורסם", seats: "מספר מקומות", expires: "תוקף" };
   const rowName = (el) => { const tr = el.closest("tr"); return (tr.querySelector("a") || tr.children[0]).textContent.trim(); };
   async function saveField(inp, url, value) {
     const was = inp.type === "checkbox" ? (inp.defaultChecked ? "כן" : "לא") : inp.defaultValue || "ללא";
@@ -42,14 +42,31 @@ document.addEventListener("me-ready", async () => {
 
   const tabs = {
     async overview() {
-      const d = await api("/admin/overview");
-      $("#overview").innerHTML = `<div class="stats">
+      const [d, os] = await Promise.all([api("/admin/overview"), api("/admin/orders")]);
+      const wait = os.filter((o) => o.status === "awaiting");
+      const waitHtml = wait.length ? `<div class="panel awaiting"><h2>העברות בנקאיות לאישור (${wait.length})</h2>
+        <p class="muted small">בדקו בחשבון הבנק שההעברה עם "הזמנה N" התקבלה, ואז אשרו. אישור פותח את המנוי / העותק הדיגיטלי מיד.</p>` +
+        table(["הזמנה", "תאריך", "לקוח", "סוג", "פרטים", "סכום", ""], wait.map((o) =>
+          `<tr><td><b>${o.id}</b></td><td>${date(o.created)}</td><td>${esc(o.name)}<br><small dir="ltr">${esc(o.email)}</small></td><td>${orderName[o.kind]}</td><td>${esc(what(o))}</td><td><b>${nis(o.amount)}</b></td>
+          <td class="act"><button class="ok" data-confirm="${o.id}" data-sum="${o.amount}" data-who="${esc(o.name)}">ההעברה התקבלה</button>
+          <button class="no" data-reject="${o.id}" data-who="${esc(o.name)}">לא התקבלה</button></td></tr>`)) + "</div>" : "";
+      $("#overview").innerHTML = waitHtml + `<div class="stats">
         <div class="stat"><span>הכנסות החודש</span><b>${nis(d.revenue_month)}</b></div>
         <div class="stat"><span>משתמשים</span><b>${d.users}</b></div>
         <div class="stat"><span>מנויים פעילים</span><b>${d.schools}</b></div>
         <div class="stat"><span>הזמנות הדפסה לטיפול</span><b class="hot">${d.print_open}</b></div></div>
         <h2>רכישות אחרונות</h2>` + table(["תאריך", "לקוח", "סוג", "פרטים", "סכום"], d.recent.map((o) =>
         `<tr><td>${date(o.created)}</td><td>${esc(o.name)}</td><td>${orderName[o.kind]}</td><td>${esc(what(o))}</td><td>${nis(o.amount)}</td></tr>`));
+      $$("[data-confirm]").forEach((b) => b.addEventListener("click", async () => {
+        if (!sure(`לאשר שהתקבלה העברה של ${nis(+b.dataset.sum)} מ־${b.dataset.who} (הזמנה ${b.dataset.confirm})?\nהמנוי / העותק הדיגיטלי ייפתח מיד.`)) return;
+        await api(`/admin/orders/${b.dataset.confirm}/confirm`, { method: "POST" });
+        tabs.overview();
+      }));
+      $$("[data-reject]").forEach((b) => b.addEventListener("click", async () => {
+        if (!sure(`לסמן שההעברה של ${b.dataset.who} (הזמנה ${b.dataset.reject}) לא התקבלה?\nההזמנה תחזור ללא שולמה.`)) return;
+        await api(`/admin/orders/${b.dataset.reject}/reject`, { method: "POST" });
+        tabs.overview();
+      }));
     },
 
     async products() {
@@ -62,7 +79,6 @@ document.addEventListener("me-ready", async () => {
             <option value="unpublish">הסתרה מהאתר</option>
             <option value="sub_on">הכללה במנוי</option>
             <option value="sub_off">הוצאה מהמנוי</option>
-            <option value="price">קביעת מחיר דיגיטלי</option>
             <option value="print_price">קביעת מחיר מודפס</option>
             <option value="no_print">ביטול גרסה מודפסת</option>
             <option value="delete">מחיקה</option>
@@ -71,9 +87,8 @@ document.addEventListener("me-ready", async () => {
           <button class="btn small-btn" id="bulk-apply">החלה</button>
           <button class="linkish" id="bulk-clear">ניקוי בחירה</button>
         </div>` +
-        table(['<input type="checkbox" id="sel-all" aria-label="בחירת הכל">', "שם", "סוג", "כיתות", "עמודים", "דיגיטלי ₪", "מודפס ₪", "במנוי", "מפורסם", "קובץ", ""], ps.map((p) =>
+        table(['<input type="checkbox" id="sel-all" aria-label="בחירת הכל">', "שם", "סוג", "כיתות", "עמודים", "מחיר מודפס ₪", "במנוי", "מפורסם", "קובץ", ""], ps.map((p) =>
         `<tr data-id="${p.id}"><td><input type="checkbox" class="sel" value="${p.id}" aria-label="בחירה"></td><td><a href="viewer.html?id=${p.id}">${esc(p.title)} ${esc(p.subtitle)}</a></td><td>${kindName[p.kind] || p.kind}</td><td>${esc(p.grades)}</td><td>${p.pages}</td>
-        <td><input class="mini" data-f="price" type="number" min="0" value="${p.price}"></td>
         <td><input class="mini" data-f="print_price" type="number" min="0" value="${p.print_price ?? ""}" placeholder="אין"></td>
         <td><input type="checkbox" data-f="in_sub" ${p.in_sub ? "checked" : ""}></td>
         <td><input type="checkbox" data-f="published" ${p.published ? "checked" : ""}></td>
@@ -217,10 +232,9 @@ document.addEventListener("me-ready", async () => {
     },
 
     async videos() {
-      const [vs, st] = await Promise.all([api("/admin/videos"), api("/settings")]);
+      const [vs, st] = await Promise.all([api("/admin/videos"), api("/admin/settings")]);
       const sf = $("#settings-form");
-      sf.seat_price.value = st.seat_price;
-      sf.min_seats.value = st.min_seats;
+      for (const k of ["seat_price", "min_seats", "bank_holder", "bank_name", "bank_branch", "bank_account", "bank_note"]) sf[k].value = st[k];
       $("#video-table").innerHTML = table(["שם", "YouTube", "דקות", ""], vs.map((v) =>
         `<tr><td>${esc(v.title)}</td><td dir="ltr">${esc(v.youtube_id)}</td><td>${v.minutes}</td><td class="act"><button class="no" data-del="${v.id}">מחיקה</button></td></tr>`));
       $$("[data-del]").forEach((b) => b.addEventListener("click", async () => {
@@ -235,7 +249,7 @@ document.addEventListener("me-ready", async () => {
     e.preventDefault();
     const f = e.target, fd = new FormData(f);
     fd.set("in_sub", f.in_sub.checked); fd.set("published", f.published.checked);
-    if (!sure(`להוסיף את "${f.title.value} ${f.subtitle.value}" במחיר ₪${f.price.value}${f.published.checked ? " ולפרסם באתר" : ""}?`)) return;
+    if (!sure(`להוסיף את "${f.title.value} ${f.subtitle.value}" ${f.print_price.value ? ` במחיר מודפס ₪${f.print_price.value}` : ""}${f.published.checked ? " ולפרסם באתר" : ""}?`)) return;
     say(f, "מעלה ומעבד את הקובץ…", true);
     try {
       await api("/admin/products", { method: "POST", body: fd });
@@ -267,8 +281,8 @@ document.addEventListener("me-ready", async () => {
   $("#settings-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const d = formData(e.target);
-    if (!sure(`לעדכן מחיר למורה ל־₪${d.seat_price} ומינימום ${d.min_seats} מקומות?`)) return;
-    await api("/admin/settings", { method: "PUT", json: { seat_price: +d.seat_price, min_seats: +d.min_seats } });
+    if (!sure(`לעדכן את ההגדרות?\nמחיר למורה ₪${d.seat_price}, מינימום ${d.min_seats} מקומות\nחשבון: ${d.bank_holder} · ${d.bank_name} · סניף ${d.bank_branch} · ${d.bank_account}`)) return;
+    await api("/admin/settings", { method: "PUT", json: { ...d, seat_price: +d.seat_price, min_seats: +d.min_seats } });
     e.target.querySelector("button").textContent = "נשמר ✓";
   });
 

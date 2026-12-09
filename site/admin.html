@@ -74,8 +74,7 @@
               <label>שורה שנייה<input name="subtitle" placeholder="למשל: אור ושמחה"></label>
               <label>סוג<select name="kind"><option value="booklet">חוברת לתלמידים</option><option value="teacher">חומר למורה</option><option value="extra">תוספת</option></select></label>
               <label>כיתות<input name="grades" placeholder="ב׳–ד׳"></label>
-              <label>מחיר דיגיטלי (₪)<input name="price" type="number" min="0" value="45" required></label>
-              <label>מחיר מודפס (₪, ריק = אין)<input name="print_price" type="number" min="0"></label>
+              <label>מחיר מודפס (₪, כולל עותק דיגיטלי)<input name="print_price" type="number" min="0" value="45"></label>
               <label>צבע<select name="color"><option value="c1">צהוב</option><option value="c2">סגול</option><option value="c3">ורוד</option><option value="c4">ירוק</option><option value="c5">תכלת</option><option value="c6">כתום</option></select></label>
               <label>קובץ (PDF או תמונה)<input name="file" type="file" accept=".pdf,image/*" required></label>
             </div>
@@ -98,7 +97,7 @@
             <div class="form-grid">
               <label>סוג הנחה<select name="kind"><option value="percent">אחוזים (%)</option><option value="fixed">סכום קבוע (₪)</option></select></label>
               <label>גובה ההנחה<input name="value" type="number" min="1" required value="10"></label>
-              <label>תקף עבור<select name="applies"><option value="all">כל הרכישות</option><option value="digital">גישה דיגיטלית</option><option value="print">חוברות מודפסות</option><option value="subscription">מנוי בית ספר ומקומות</option></select></label>
+              <label>תקף עבור<select name="applies"><option value="all">כל הרכישות</option><option value="print">חוברות מודפסות</option><option value="subscription">מנוי בית ספר ומקומות</option></select></label>
               <label>כמות קודים<input name="count" type="number" min="1" max="200" value="1"></label>
               <label>שימושים לכל קוד <span class="muted">(ריק = ללא הגבלה)</span><input name="max_uses" type="number" min="1" value="1"></label>
               <label>בתוקף עד <span class="muted">(ריק = תמיד)</span><input name="expires" type="date"></label>
@@ -117,6 +116,13 @@
           <form class="settings" id="settings-form">
             <label>מחיר למורה לשנה (₪)<input name="seat_price" type="number" min="1"></label>
             <label>מינימום מקומות<input name="min_seats" type="number" min="1"></label>
+            <fieldset class="bank-fields"><legend>חשבון בנק לקבלת תשלומים</legend>
+              <label>שם המוטב<input name="bank_holder" maxlength="200"></label>
+              <label>בנק<input name="bank_name" maxlength="200" placeholder="לאומי (10)"></label>
+              <label>סניף<input name="bank_branch" maxlength="200" dir="ltr"></label>
+              <label>מספר חשבון<input name="bank_account" maxlength="200" dir="ltr"></label>
+              <label>הערה לקונים (לא חובה)<input name="bank_note" maxlength="200" placeholder="אפשר גם ב־Bit למספר ..."></label>
+            </fieldset>
             <button class="btn" type="submit">שמירה</button>
           </form>
           <form class="panel" id="add-video">

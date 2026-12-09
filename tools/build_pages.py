@@ -97,7 +97,7 @@ PAGES["index.html"] = ("בית", f"""    <section class="hero">
           <div class="hero-text">
             <!-- עריכה: משפט פתיחה -->
             <h1>חומרי לימוד מאוירים<br>שמאירים את הכיתה</h1>
-            <p class="lead">חוברות, דפי עבודה וסרטונים מאוירים, לצפייה ולהקרנה בכיתה. רוכשים גישה דיגיטלית, מזמינים עותק מודפס, או מצטרפים למנוי בית ספר.</p>
+            <p class="lead">חוברות, דפי עבודה וסרטונים מאוירים, לצפייה ולהקרנה בכיתה. מזמינים עותק מודפס (כולל עותק דיגיטלי להקרנה), או מצטרפים למנוי בית ספר.</p>
             <div class="actions">
               <a class="btn" href="students.html">לכל החוברות ‹</a>
               <a class="btn ghost" href="access.html">מנוי לבית ספר</a>
@@ -131,7 +131,7 @@ PAGES["index.html"] = ("בית", f"""    <section class="hero">
       </a>
     </section>""")
 
-PAGES["students.html"] = ("חוברות לתלמידים", head("חומרים לתלמידים", "חוברות ודפי עבודה מאוירים", "בכל חוברת: גישה דיגיטלית לצפייה ולהקרנה בכיתה, או הזמנת עותק מודפס.", "mint") + f"""
+PAGES["students.html"] = ("חוברות לתלמידים", head("חומרים לתלמידים", "חוברות ודפי עבודה מאוירים", "כל חוברת מודפסת מגיעה עם עותק דיגיטלי בחשבון שלכם, לצפייה ולהקרנה בכיתה.", "mint") + f"""
 
     <section class="wrap block">
       <div class="grid" data-grid="booklet">{LOADING}</div>
@@ -226,9 +226,9 @@ PAGES["access.html"] = ("מנוי וחשבון", head("מנוי וחשבון", "
       <div class="block-head"><h2>מנוי בית ספר / כיתה</h2></div>
       <div class="plans two-plans">
         <div class="plan">
-          <h3>חוברת בודדת</h3>
+          <h3>חוברת מודפסת</h3>
           <p class="price">לפי חוברת</p>
-          <ul><li>גישה דיגיטלית לחוברת שנרכשה</li><li>צפייה והקרנה בכיתה</li><li>אפשר גם להזמין עותק מודפס</li></ul>
+          <ul><li>עותק מודפס עד הבית או בית הספר</li><li>עותק דיגיטלי בחשבון שלכם</li><li>צפייה והקרנה בכיתה</li></ul>
           <a class="btn ghost" href="students.html">לבחירת חוברת</a>
         </div>
         <div class="plan featured">
@@ -342,7 +342,7 @@ PAGES["terms.html"] = ("תנאי שימוש", """    <section class="wrap block 
       <h2>4. מנוי בית ספר</h2>
       <p>המנוי שנתי ומחושב לפי מספר מקומות (מינימום כמפורט באתר). רכז המנוי מקבל קוד לתלמידים וקוד נפרד למורים, ואחראי להעבירם רק למשתמשים מורשים. מספר המשתמשים לא יעלה על מספר המקומות שנרכשו. בתום השנה הגישה נחסמת עד לחידוש.</p>
       <h2>5. רכישה ומחירים</h2>
-      <p>המחירים באתר בשקלים וכוללים מע״מ [לבדוק: עוסק פטור/מורשה]. התשלום מתבצע באמצעות ספק סליקה חיצוני; איננו שומרים פרטי כרטיס אשראי. הגישה לחומר דיגיטלי ניתנת מיד עם אישור התשלום.</p>
+      <p>המחירים באתר בשקלים וכוללים מע״מ [לבדוק: עוסק פטור/מורשה]. התשלום מתבצע בהעברה בנקאית לחשבון המופיע בדף התשלום. המנוי והעותק הדיגיטלי נפתחים בחשבון לאחר שההעברה התקבלה ואושרה, בדרך כלל תוך יום עסקים.</p>
       <h2>6. חוברות מודפסות</h2>
       <p>הזמנות מודפסות נשלחות לכתובת שהוזנה, תוך כ־10 ימי עסקים מאישור התשלום. אחריות לנכונות הכתובת על המזמין.</p>
       <h2>7. ביטול עסקה</h2>
@@ -366,7 +366,7 @@ PAGES["privacy.html"] = ("מדיניות פרטיות", """    <section class="w
         <li>פרטי חשבון: שם, דוא״ל, סיסמה (נשמרת מוצפנת בגיבוב, לא כטקסט), שיוך לבית ספר ותפקיד.</li>
         <li>רכישות והזמנות: מה נרכש, סכום ותאריך. בהזמנה מודפסת: שם, טלפון וכתובת למשלוח.</li>
         <li>מנוי בית ספר: שם בית הספר, מספר המקומות ותוקף.</li>
-        <li>פרטי תשלום מעובדים אצל ספק הסליקה בלבד; איננו מקבלים ואיננו שומרים פרטי כרטיס.</li>
+        <li>התשלום מתבצע בהעברה בנקאית; איננו מקבלים ואיננו שומרים פרטי כרטיס אשראי.</li>
       </ul>
       <h2>3. למה אנו משתמשים במידע</h2>
       <p>לניהול החשבון והגישה לחומרים, לביצוע הזמנות ומשלוחים, לשליחת הודעות שירות (כגון איפוס סיסמה), ולהגנה על החומרים: כתובת הדוא״ל מוטבעת בכל עמוד מוצג כדי לזהות העתקה. איננו שולחים דיוור שיווקי ללא הסכמה ואיננו מוכרים מידע.</p>
@@ -418,8 +418,7 @@ PAGES["admin.html"] = ("ניהול", """    <section class="admin-head">
               <label>שורה שנייה<input name="subtitle" placeholder="למשל: אור ושמחה"></label>
               <label>סוג<select name="kind"><option value="booklet">חוברת לתלמידים</option><option value="teacher">חומר למורה</option><option value="extra">תוספת</option></select></label>
               <label>כיתות<input name="grades" placeholder="ב׳–ד׳"></label>
-              <label>מחיר דיגיטלי (₪)<input name="price" type="number" min="0" value="45" required></label>
-              <label>מחיר מודפס (₪, ריק = אין)<input name="print_price" type="number" min="0"></label>
+              <label>מחיר מודפס (₪, כולל עותק דיגיטלי)<input name="print_price" type="number" min="0" value="45"></label>
               <label>צבע<select name="color"><option value="c1">צהוב</option><option value="c2">סגול</option><option value="c3">ורוד</option><option value="c4">ירוק</option><option value="c5">תכלת</option><option value="c6">כתום</option></select></label>
               <label>קובץ (PDF או תמונה)<input name="file" type="file" accept=".pdf,image/*" required></label>
             </div>
@@ -442,7 +441,7 @@ PAGES["admin.html"] = ("ניהול", """    <section class="admin-head">
             <div class="form-grid">
               <label>סוג הנחה<select name="kind"><option value="percent">אחוזים (%)</option><option value="fixed">סכום קבוע (₪)</option></select></label>
               <label>גובה ההנחה<input name="value" type="number" min="1" required value="10"></label>
-              <label>תקף עבור<select name="applies"><option value="all">כל הרכישות</option><option value="digital">גישה דיגיטלית</option><option value="print">חוברות מודפסות</option><option value="subscription">מנוי בית ספר ומקומות</option></select></label>
+              <label>תקף עבור<select name="applies"><option value="all">כל הרכישות</option><option value="print">חוברות מודפסות</option><option value="subscription">מנוי בית ספר ומקומות</option></select></label>
               <label>כמות קודים<input name="count" type="number" min="1" max="200" value="1"></label>
               <label>שימושים לכל קוד <span class="muted">(ריק = ללא הגבלה)</span><input name="max_uses" type="number" min="1" value="1"></label>
               <label>בתוקף עד <span class="muted">(ריק = תמיד)</span><input name="expires" type="date"></label>
@@ -461,6 +460,13 @@ PAGES["admin.html"] = ("ניהול", """    <section class="admin-head">
           <form class="settings" id="settings-form">
             <label>מחיר למורה לשנה (₪)<input name="seat_price" type="number" min="1"></label>
             <label>מינימום מקומות<input name="min_seats" type="number" min="1"></label>
+            <fieldset class="bank-fields"><legend>חשבון בנק לקבלת תשלומים</legend>
+              <label>שם המוטב<input name="bank_holder" maxlength="200"></label>
+              <label>בנק<input name="bank_name" maxlength="200" placeholder="לאומי (10)"></label>
+              <label>סניף<input name="bank_branch" maxlength="200" dir="ltr"></label>
+              <label>מספר חשבון<input name="bank_account" maxlength="200" dir="ltr"></label>
+              <label>הערה לקונים (לא חובה)<input name="bank_note" maxlength="200" placeholder="אפשר גם ב־Bit למספר ..."></label>
+            </fieldset>
             <button class="btn" type="submit">שמירה</button>
           </form>
           <form class="panel" id="add-video">

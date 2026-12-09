@@ -29,7 +29,7 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD=change-me uvicorn app.main:app --relo
 
 Env: `DATA_DIR` (database + page images, default ./data), `ADMIN_EMAIL`/`ADMIN_PASSWORD`
 (admin account; public signup can never become admin), `COOKIE_SECURE=1` behind HTTPS,
-`PAYMENTS=fake` turns on the demo pay button (off by default; never set it in production).
+Payment is by bank transfer: the admin enters the bank details (admin → סרטונים והגדרות), buyers report the transfer, and the admin confirms it in the overview, which opens the subscription or the digital copy. Printed copies include the digital copy.
 Email (password reset): `ACS_CONNECTION_STRING`, `MAIL_FROM` (Azure Communication Services) and
 `PUBLIC_URL` for links. Without them, emails are only logged.
 `ADMIN_PASSWORD` is reapplied on every start: change it and restart to reset the admin password.
@@ -69,7 +69,7 @@ https://meirsmat15618.azurewebsites.net/
 
 SQLite lives on the app's persistent `/home/data`. Keep the app at one instance.
 App settings: `DATA_DIR`, `AZURE_STORAGE_CONNECTION_STRING`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
-`COOKIE_SECURE=1`, `PAYMENTS=fake`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`.
+`COOKIE_SECURE=1`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`.
 
 Deploy:
 
