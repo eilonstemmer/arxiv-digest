@@ -62,7 +62,7 @@ https://meirs-materials.azurewebsites.net/
 
 | Resource | Name | Tier |
 |---|---|---|
-| App Service (Linux, Python 3.12) | `meirsmat15618` on plan `meirs-materials-plan` (Sweden Central) | F1 free |
+| App Service (Linux, Python 3.12) | `meirs-materials` on the shared plan `kivun-prod-plan` (B1, Israel Central, with kivun and mezuula) | shared B1 |
 | Storage account | `meirsmat15618` (North Europe) | Standard LRS, pay per use (cents) |
 | Blob container `pages` | booklet page images, private | |
 | Blob container `backups` | SQLite backup every 6 h (`app-latest.db`, `app-YYYY-MM-DD.db`) | |
