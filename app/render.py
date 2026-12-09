@@ -18,21 +18,28 @@ def jpeg(img: Image.Image, quality: int) -> bytes:
 
 def render_upload(data: bytes, filename: str) -> dict[str, bytes]:
     """Render an uploaded PDF (or single image) to {"1.jpg": ..., "n.jpg": ..., "cover.jpg": ...}."""
-    images: list[Image.Image] = []
+    # One page in memory at a time (only the JPEGs are kept), so long PDFs fit on a small server.
+    out: dict[str, bytes] = {}
+
+    def add(img: Image.Image) -> None:
+        if img.width != PAGE_WIDTH:
+            img = img.resize((PAGE_WIDTH, round(img.height * PAGE_WIDTH / img.width)))
+        if not out:
+            out["cover.jpg"] = cover_of(img)
+        out[f"{len(out)}.jpg"] = jpeg(img, 82)
+
     if filename.lower().endswith(".pdf"):
         with pymupdf.open(stream=data, filetype="pdf") as doc:
             for page in doc:
                 zoom = PAGE_WIDTH / page.rect.width
                 pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
-                images.append(Image.frombytes("RGB", (pix.width, pix.height), pix.samples))
+                add(Image.frombytes("RGB", (pix.width, pix.height), pix.samples))
+                del pix
+                pymupdf.TOOLS.store_shrink(100)  # drop MuPDF's page cache (else up to 256 MB)
     else:
-        images.append(Image.open(io.BytesIO(data)).convert("RGB"))
-    out: dict[str, bytes] = {}
-    for i, img in enumerate(images, 1):
-        if img.width != PAGE_WIDTH:
-            img = img.resize((PAGE_WIDTH, round(img.height * PAGE_WIDTH / img.width)))
-        out[f"{i}.jpg"] = jpeg(img, 82)
-    out["cover.jpg"] = cover_of(images[0])
+        add(Image.open(io.BytesIO(data)).convert("RGB"))
+    if not out:
+        raise ValueError("empty file")
     return out
 
 
