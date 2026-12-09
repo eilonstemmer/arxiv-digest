@@ -289,13 +289,12 @@ const pages = {
     const orders = await api("/me/purchases");
     const kindName = { digital: "גישה דיגיטלית", print: "חוברת מודפסת", subscription: "מנוי בית ספר", seats: "מקומות נוספים" };
     const status = { awaiting: "ממתין לאישור העברה", paid: "שולם", shipped: "נשלח" };
-    const stat = (o) => o.status === "pending" ? `<a href="pay.html?order=${o.id}">תשלום מחולק: ${o.paid_parts}/${o.parts} שולמו</a>` : status[o.status] || "";
     $("#purchases-body").innerHTML = orders.length
       ? `<table class="tbl"><thead><tr><th>תאריך</th><th>מה</th><th>סכום</th><th>סטטוס</th><th></th></tr></thead><tbody>
         ${orders.map((o) => `<tr><td>${esc((o.created || "").slice(0, 10))}</td>
           <td>${kindName[o.kind]}${o.payload.title ? ": " + esc(o.payload.title) : ""}${o.payload.qty ? " × " + o.payload.qty : ""}${o.payload.seats ? ` · ${o.payload.seats} מקומות` : ""}</td>
           <td>${nis(o.amount)}${o.coupon ? ` <span class="muted small">(${esc(o.coupon)})</span>` : ""}</td>
-          <td>${stat(o)}</td>
+          <td>${status[o.status] || ""}</td>
           <td>${o.payload.product_id && o.status !== "awaiting" ? `<a href="viewer.html?id=${o.payload.product_id}&project=1">הקרנה</a>` : ""}</td></tr>`).join("")}
         </tbody></table>`
       : '<p class="muted">אין עדיין רכישות. <a href="students.html">לחוברות</a></p>';
@@ -324,34 +323,7 @@ const pages = {
 
   async pay() {
     const box = $("#pay-box");
-    const qs = new URLSearchParams(location.search), id = qs.get("order");
-    const bankRows = (b, ref) => {
-      const row = (k, v) => (v ? `<div class="sum-row"><span>${k}</span><b dir="ltr">${esc(v)}</b></div>` : "");
-      return `<div class="bank-box">${row("שם המוטב", b.bank_holder)}${row("בנק", b.bank_name)}${row("סניף", b.bank_branch)}${row("מספר חשבון", b.bank_account)}
-        <div class="sum-row"><span>בהערה להעברה כתבו</span><b>${ref}</b></div></div>${b.bank_note ? `<p class="muted small">${esc(b.bank_note)}</p>` : ""}`;
-    };
-    if (qs.get("share")) {  // one part of a split payment: anyone with the link, no account needed
-      const tok = qs.get("share");
-      const show = (s) => {
-        box.classList.add("checkout");
-        const ref = `הזמנה ${s.order_id} חלק ${s.n}`;
-        box.innerHTML = `<h2>חלק ${s.n} מתוך ${s.parts} בתשלום</h2>
-          <p>${esc(s.owner)} מחלק/ת את התשלום על <b>${s.kind === "seats" ? s.payload.seats + " מקומות נוספים" : "מנוי שנתי: " + esc(s.payload.school_name)}</b>.</p>
-          <div class="sum-row total"><span>החלק שלך</span><b>${nis(s.amount)}</b></div>
-          ${s.status === "paid" ? '<p class="ok-msg">✓ החלק הזה שולם ואושר. תודה!</p>'
-            : s.status === "awaiting" ? '<p class="ok-msg">✓ קיבלנו את ההודעה על ההעברה. נאשר כשהיא תגיע.</p>'
-            : s.bank.bank_account ? `<h3>תשלום בהעברה בנקאית</h3>${bankRows(s.bank, ref)}
-              <form id="share-form"><label>השם שלך (כדי שנזהה את ההעברה)<input name="payer" required minlength="2" maxlength="80"></label>
-              <button class="btn">ביצעתי את ההעברה</button><p class="form-msg"></p></form>`
-            : '<p class="err">התשלום עדיין לא זמין. נסו שוב מאוחר יותר.</p>'}`;
-        $("#share-form")?.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          try { show(await api(`/shares/${tok}/transferred`, { json: formData(e.target) })); } catch (err) { say(e.target, err.message); }
-        });
-      };
-      try { show(await api("/shares/" + tok)); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
-      return;
-    }
+    const id = new URLSearchParams(location.search).get("order");
     if (!loggedIn()) return goLogin();
     let o;
     try { o = await api("/orders/" + id); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
@@ -370,19 +342,7 @@ const pages = {
     if (o.status !== "pending") return after();
 
     const b = o.bank || {};
-    const canSplit = ["subscription", "seats"].includes(o.kind) && o.amount > 0;
-    const stName = { pending: "ממתין", awaiting: "דווח, ממתין לאישור", paid: "שולם ✓" };
-    const splitHtml = () => !canSplit ? "" : o.shares?.length
-      ? `<div class="split"><h3>התשלום מחולק ל־${o.shares.length} משלמים</h3>
-          <p class="muted small">שלחו לכל משלם את הקישור שלו. המנוי ייפתח כשכל החלקים ישולמו ויאושרו.</p>
-          ${o.shares.map((s) => {
-            const url = `${location.origin}/pay.html?share=${s.token}`;
-            return `<div class="share-row"><span>חלק ${s.n} · <b>${nis(s.amount)}</b> · ${stName[s.status]}${s.payer ? " · " + esc(s.payer) : ""}</span>
-              <span><button class="btn ghost small-btn" data-copy="${url}">העתקת קישור</button> <a href="${url}" target="_blank">פתיחה</a></span></div>`;
-          }).join("")}
-          ${o.shares.every((s) => s.status === "pending") ? '<button class="linkish" id="unsplit">ביטול החלוקה</button>' : ""}</div>`
-      : `<form class="split coupon" id="split-form"><label>מתחלקים בתשלום? מספר משלמים
-          <input name="parts" type="number" min="2" max="20" value="3"></label><button class="btn ghost small-btn">חלוקה</button><p class="form-msg"></p></form>`;
+    const row = (k, v) => (v ? `<div class="sum-row"><span>${k}</span><b dir="ltr">${esc(v)}</b></div>` : "");
     function render() {
       box.classList.add("checkout");
       box.innerHTML = `<h2>סיכום הזמנה</h2>
@@ -395,31 +355,21 @@ const pages = {
           <p class="form-msg"></p></form>`}
         <div class="pay-area">${o.amount === 0
           ? `<p>הקופון מכסה את כל הסכום. אין צורך בתשלום.</p><button class="btn" id="free-btn">אישור הזמנה</button>`
-          : o.shares?.length ? splitHtml()
           : b.bank_account
-            ? `${splitHtml()}<h3>תשלום בהעברה בנקאית</h3>
-              ${bankRows(b, "הזמנה " + o.id)}
+            ? `<h3>תשלום בהעברה בנקאית</h3>
+              <div class="bank-box">${row("שם המוטב", b.bank_holder)}${row("בנק", b.bank_name)}${row("סניף", b.bank_branch)}${row("מספר חשבון", b.bank_account)}
+                <div class="sum-row"><span>בהערה להעברה כתבו</span><b>הזמנה ${o.id}</b></div></div>
+              ${b.bank_note ? `<p class="muted small">${esc(b.bank_note)}</p>` : ""}
               <button class="btn" id="sent-btn">ביצעתי את ההעברה</button>
               <p class="muted small">אחרי שההעברה תתקבל ונאשר אותה, ${o.kind === "print" ? "העותק הדיגיטלי ייפתח בחשבון וההזמנה תישלח" : "המנוי ייפתח בחשבון"}.</p>`
             : `<p class="err">התשלום עדיין לא זמין. נסו שוב מאוחר יותר.</p>`}</div>`;
       $("#coupon-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
-        try { o = { ...(await api(`/orders/${id}/coupon`, { json: { code: e.target.code.value } })), bank: o.bank, shares: [] }; render(); }
+        try { o = { ...(await api(`/orders/${id}/coupon`, { json: { code: e.target.code.value } })), bank: o.bank }; render(); }
         catch (err) { say(e.target, err.message); }
       });
-      $("#coupon-x")?.addEventListener("click", async () => {
-        try { o = { ...(await api(`/orders/${id}/coupon`, { method: "DELETE" })), bank: o.bank, shares: [] }; render(); } catch (err) { alert(err.message); }
-      });
+      $("#coupon-x")?.addEventListener("click", async () => { o = { ...(await api(`/orders/${id}/coupon`, { method: "DELETE" })), bank: o.bank }; render(); });
       $("#free-btn")?.addEventListener("click", async () => { await api("/pay/free/" + id, { method: "POST" }); await loadMe(); o.status = "paid"; after(); });
-      $("#split-form")?.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        try { o.shares = (await api(`/orders/${id}/split`, { json: { parts: +e.target.parts.value } })).shares; render(); }
-        catch (err) { say(e.target, err.message); }
-      });
-      $("#unsplit")?.addEventListener("click", async () => { o.shares = (await api(`/orders/${id}/split`, { json: { parts: 1 } })).shares; render(); });
-      $$("[data-copy]").forEach((x) => x.addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(x.dataset.copy); x.textContent = "הועתק ✓"; } catch { prompt("העתיקו את הקישור:", x.dataset.copy); }
-      }));
       $("#sent-btn")?.addEventListener("click", async (e) => {
         e.target.disabled = true;
         try { o = await api(`/orders/${id}/transferred`, { method: "POST" }); after(); }

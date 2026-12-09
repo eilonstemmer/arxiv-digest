@@ -33,7 +33,7 @@ def page(file, title, body, scripts=()):
 </head>
 <body data-page="{file.removesuffix('.html')}">
   <!-- עריכה: הודעה עליונה -->
-  <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למורה לשנה · <u>להצטרפות</u> ‹‹</a>
+  <a class="announce" href="access.html">מנוי לבתי ספר: ₪100 למורה לשנה · גישה מיידית · <u>להצטרפות</u> ‹‹</a>
 
   <header class="topbar">
     <div class="wrap bar">
@@ -126,7 +126,7 @@ PAGES["index.html"] = ("בית", f"""    <section class="hero">
       <a class="tile mint" href="access.html">
         <small>לבתי ספר ולכיתות</small>
         <h2><span data-seat-price>₪100</span> למורה לשנה</h2>
-        <p>כל החוברות, הסרטונים ואזור המורים.</p>
+        <p>כל החוברות, הסרטונים ואזור המורים. גישה מיידית.</p>
         <span class="btn">להצטרפות ‹</span>
       </a>
     </section>""")
@@ -189,7 +189,7 @@ PAGES["extras.html"] = ("תוספות", head("תוספות ומשחקים", "ע�
       <div class="grid" data-grid="extra">{LOADING}</div>
     </section>""")
 
-PAGES["access.html"] = ("מנוי וחשבון", head("מנוי וחשבון", "רוכשים, נכנסים, מקרינים", "משלמים בהעברה בנקאית, והגישה נפתחת מיד כשההעברה מאושרת.", "peach") + """
+PAGES["access.html"] = ("מנוי וחשבון", head("מנוי וחשבון", "רוכשים, נכנסים, מקרינים", "אחרי רכישה או מנוי הגישה נפתחת מיד, ללא המתנה לאישור.", "peach") + """
 
     <section class="wrap block" id="account">
       <div class="panel account-box" id="account-box" hidden></div>

@@ -42,15 +42,14 @@ document.addEventListener("me-ready", async () => {
 
   const tabs = {
     async overview() {
-      const [d, os, sh] = await Promise.all([api("/admin/overview"), api("/admin/orders"), api("/admin/shares")]);
-      const wait = os.filter((o) => o.status === "awaiting").concat(sh.map((s) => ({ ...s, share: s.id, id: s.order_id,
-        name: `${s.payer} (עבור ${s.name})`, part: ` · חלק ${s.n}/${s.parts}` })));
+      const [d, os] = await Promise.all([api("/admin/overview"), api("/admin/orders")]);
+      const wait = os.filter((o) => o.status === "awaiting");
       const waitHtml = wait.length ? `<div class="panel awaiting"><h2>העברות בנקאיות לאישור (${wait.length})</h2>
         <p class="muted small">בדקו בחשבון הבנק שההעברה עם "הזמנה N" התקבלה, ואז אשרו. אישור פותח את המנוי / העותק הדיגיטלי מיד.</p>` +
         table(["הזמנה", "תאריך", "לקוח", "סוג", "פרטים", "סכום", ""], wait.map((o) =>
-          `<tr><td><b>${o.id}</b>${o.part || ""}</td><td>${date(o.created)}</td><td>${esc(o.name)}<br><small dir="ltr">${esc(o.email)}</small></td><td>${orderName[o.kind]}</td><td>${esc(what(o))}</td><td><b>${nis(o.amount)}</b></td>
-          <td class="act"><button class="ok" data-confirm="${o.id}" data-share="${o.share || ""}" data-sum="${o.amount}" data-who="${esc(o.name)}">ההעברה התקבלה</button>
-          <button class="no" data-reject="${o.id}" data-share="${o.share || ""}" data-who="${esc(o.name)}">לא התקבלה</button></td></tr>`)) + "</div>" : "";
+          `<tr><td><b>${o.id}</b></td><td>${date(o.created)}</td><td>${esc(o.name)}<br><small dir="ltr">${esc(o.email)}</small></td><td>${orderName[o.kind]}</td><td>${esc(what(o))}</td><td><b>${nis(o.amount)}</b></td>
+          <td class="act"><button class="ok" data-confirm="${o.id}" data-sum="${o.amount}" data-who="${esc(o.name)}">ההעברה התקבלה</button>
+          <button class="no" data-reject="${o.id}" data-who="${esc(o.name)}">לא התקבלה</button></td></tr>`)) + "</div>" : "";
       $("#overview").innerHTML = waitHtml + `<div class="stats">
         <div class="stat"><span>הכנסות החודש</span><b>${nis(d.revenue_month)}</b></div>
         <div class="stat"><span>משתמשים</span><b>${d.users}</b></div>
@@ -60,12 +59,12 @@ document.addEventListener("me-ready", async () => {
         `<tr><td>${date(o.created)}</td><td>${esc(o.name)}</td><td>${orderName[o.kind]}</td><td>${esc(what(o))}</td><td>${nis(o.amount)}</td></tr>`));
       $$("[data-confirm]").forEach((b) => b.addEventListener("click", async () => {
         if (!sure(`לאשר שהתקבלה העברה של ${nis(+b.dataset.sum)} מ־${b.dataset.who} (הזמנה ${b.dataset.confirm})?\nהמנוי / העותק הדיגיטלי ייפתח מיד.`)) return;
-        await api(b.dataset.share ? `/admin/shares/${b.dataset.share}/confirm` : `/admin/orders/${b.dataset.confirm}/confirm`, { method: "POST" });
+        await api(`/admin/orders/${b.dataset.confirm}/confirm`, { method: "POST" });
         tabs.overview();
       }));
       $$("[data-reject]").forEach((b) => b.addEventListener("click", async () => {
         if (!sure(`לסמן שההעברה של ${b.dataset.who} (הזמנה ${b.dataset.reject}) לא התקבלה?\nההזמנה תחזור ללא שולמה.`)) return;
-        await api(b.dataset.share ? `/admin/shares/${b.dataset.share}/reject` : `/admin/orders/${b.dataset.reject}/reject`, { method: "POST" });
+        await api(`/admin/orders/${b.dataset.reject}/reject`, { method: "POST" });
         tabs.overview();
       }));
     },

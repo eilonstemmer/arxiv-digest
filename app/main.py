@@ -68,10 +68,6 @@ CREATE TABLE IF NOT EXISTS coupons(
   created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS resets(
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS shares(
-  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  n INTEGER NOT NULL, amount INTEGER NOT NULL, token TEXT UNIQUE NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending', payer TEXT NOT NULL DEFAULT '');
 """
 DEFAULT_SETTINGS = {"seat_price": "100", "min_seats": "3"}
 # Bank-transfer details shown at checkout (text, set by the admin).
@@ -467,14 +463,9 @@ def change_password(body: PasswordIn, request: Request, resp: Response, con=Depe
 
 @app.get("/api/me/purchases")
 def my_purchases(con=Depends(db), user=Depends(require_user)):
-    orders = con.execute(
-        """SELECT o.*, (SELECT COUNT(*) FROM shares s WHERE s.order_id = o.id) AS parts,
-                  (SELECT COUNT(*) FROM shares s WHERE s.order_id = o.id AND s.status = 'paid') AS paid_parts
-           FROM orders o WHERE o.user_id = ?
-             AND (o.status != 'pending' OR EXISTS (SELECT 1 FROM shares s WHERE s.order_id = o.id))
-           ORDER BY o.id DESC""", (user["id"],)).fetchall()
+    orders = con.execute("SELECT * FROM orders WHERE user_id = ? AND status != 'pending' ORDER BY id DESC",
+                         (user["id"],)).fetchall()
     return [{"id": o["id"], "kind": o["kind"], "status": o["status"], "amount": o["amount"],
-             "parts": o["parts"], "paid_parts": o["paid_parts"],
              "coupon": o["coupon"], "created": o["created"], "payload": json.loads(o["payload"])} for o in orders]
 
 
@@ -697,7 +688,7 @@ def own_order(con: sqlite3.Connection, oid: int, user: sqlite3.Row) -> sqlite3.R
 
 @app.get("/api/orders/{oid}")
 def order(oid: int, con=Depends(db), user=Depends(require_user)):
-    return order_json(own_order(con, oid, user)) | {"bank": bank(con), "shares": shares_of(con, oid)}
+    return order_json(own_order(con, oid, user)) | {"bank": bank(con)}
 
 
 @app.post("/api/orders/{oid}/transferred")
@@ -707,8 +698,6 @@ def order_transferred(oid: int, con=Depends(db), user=Depends(require_user)):
     if o["status"] == "pending":
         if o["amount"] == 0:
             raise HTTPException(400, "אין צורך בהעברה")
-        if con.execute("SELECT 1 FROM shares WHERE order_id = ?", (oid,)).fetchone():
-            raise HTTPException(400, "ההזמנה מחולקת. כל משלם מדווח מהקישור שלו.")
         con.execute("UPDATE orders SET status = 'awaiting' WHERE id = ?", (oid,))
     return order_json(con.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone())
 
@@ -717,100 +706,6 @@ def order_json(o: sqlite3.Row) -> dict[str, Any]:
     return {"id": o["id"], "kind": o["kind"], "amount": o["amount"], "status": o["status"],
             "base": o["base"] if o["base"] is not None else o["amount"], "coupon": o["coupon"],
             "discount": o["discount"], "payload": json.loads(o["payload"])}
-
-
-# ---------- split payment: several people each pay their part of one order ----------
-
-def shares_of(con: sqlite3.Connection, oid: int) -> list[dict[str, Any]]:
-    return [dict(r) for r in con.execute(
-        "SELECT n, amount, token, status, payer FROM shares WHERE order_id = ? ORDER BY n", (oid,))]
-
-
-def drop_shares(con: sqlite3.Connection, oid: int) -> None:
-    if con.execute("SELECT 1 FROM shares WHERE order_id = ? AND status != 'pending'", (oid,)).fetchone():
-        raise HTTPException(400, "כבר דווח תשלום על חלק מההזמנה. אי אפשר לשנות אותה.")
-    con.execute("DELETE FROM shares WHERE order_id = ?", (oid,))
-
-
-class SplitIn(BaseModel):
-    parts: int = Field(ge=1, le=20)  # 1 = no split
-
-
-@app.post("/api/orders/{oid}/split")
-def split_order(oid: int, body: SplitIn, con=Depends(db), user=Depends(require_user)):
-    """Split a subscription order into equal parts; each part gets its own payment link."""
-    o = own_order(con, oid, user)
-    if o["status"] != "pending" or o["kind"] not in ("subscription", "seats"):
-        raise HTTPException(400, "אפשר לחלק רק מנוי שעוד לא שולם")
-    drop_shares(con, oid)
-    if body.parts > 1:
-        each, rest = divmod(o["amount"], body.parts)
-        for n in range(1, body.parts + 1):
-            con.execute("INSERT INTO shares(order_id, n, amount, token) VALUES (?, ?, ?, ?)",
-                        (oid, n, each + (rest if n == 1 else 0), secrets.token_urlsafe(12)))
-    return {"shares": shares_of(con, oid)}
-
-
-def share_row(con: sqlite3.Connection, token: str) -> sqlite3.Row:
-    r = con.execute("""SELECT s.*, o.kind, o.payload, o.status AS order_status, u.name AS owner
-                       FROM shares s JOIN orders o ON o.id = s.order_id JOIN users u ON u.id = o.user_id
-                       WHERE s.token = ?""", (token,)).fetchone()
-    if not r:
-        raise HTTPException(404, "קישור התשלום לא נמצא")
-    return r
-
-
-def share_json(con: sqlite3.Connection, r: sqlite3.Row) -> dict[str, Any]:
-    parts = con.execute("SELECT COUNT(*) FROM shares WHERE order_id = ?", (r["order_id"],)).fetchone()[0]
-    return {"order_id": r["order_id"], "n": r["n"], "parts": parts, "amount": r["amount"], "status": r["status"],
-            "kind": r["kind"], "payload": json.loads(r["payload"]), "owner": r["owner"], "bank": bank(con)}
-
-
-@app.get("/api/shares/{token}")
-def get_share(token: str, con=Depends(db)):
-    """Public: whoever has the link can see their part and pay it (no account needed)."""
-    return share_json(con, share_row(con, token))
-
-
-class PayerIn(BaseModel):
-    payer: str = Field(min_length=2, max_length=80)
-
-
-@app.post("/api/shares/{token}/transferred")
-def share_transferred(token: str, body: PayerIn, con=Depends(db)):
-    r = share_row(con, token)
-    if r["status"] == "pending":
-        con.execute("UPDATE shares SET status = 'awaiting', payer = ? WHERE id = ?", (body.payer.strip(), r["id"]))
-    return share_json(con, share_row(con, token))
-
-
-@app.get("/api/admin/shares")
-def admin_shares(con=Depends(db), _=Depends(require_admin)):
-    rows = con.execute("""SELECT s.id, s.order_id, s.n, s.amount, s.status, s.payer, o.kind, o.payload, o.created,
-                                 u.name, u.email, (SELECT COUNT(*) FROM shares x WHERE x.order_id = s.order_id) AS parts
-                          FROM shares s JOIN orders o ON o.id = s.order_id JOIN users u ON u.id = o.user_id
-                          WHERE s.status = 'awaiting' ORDER BY s.order_id, s.n""").fetchall()
-    return [dict(r) | {"payload": json.loads(r["payload"])} for r in rows]
-
-
-@app.post("/api/admin/shares/{sid}/confirm")
-def admin_confirm_share(sid: int, con=Depends(db), _=Depends(require_admin)):
-    """One part arrived. When every part is paid, the subscription opens."""
-    s = con.execute("SELECT * FROM shares WHERE id = ?", (sid,)).fetchone()
-    if not s:
-        raise HTTPException(404)
-    con.execute("UPDATE shares SET status = 'paid' WHERE id = ?", (sid,))
-    left = con.execute("SELECT COUNT(*) FROM shares WHERE order_id = ? AND status != 'paid'", (s["order_id"],)).fetchone()[0]
-    o = con.execute("SELECT * FROM orders WHERE id = ?", (s["order_id"],)).fetchone()
-    if left == 0 and o["status"] in ("pending", "awaiting"):
-        fulfill(con, o)
-    return {"ok": True, "left": left}
-
-
-@app.post("/api/admin/shares/{sid}/reject")
-def admin_reject_share(sid: int, con=Depends(db), _=Depends(require_admin)):
-    con.execute("UPDATE shares SET status = 'pending', payer = '' WHERE id = ? AND status = 'awaiting'", (sid,))
-    return {"ok": True}
 
 
 # ---------- coupons ----------
@@ -842,7 +737,6 @@ def apply_coupon(oid: int, body: CouponIn, con=Depends(db), user=Depends(require
     o = own_order(con, oid, user)
     if o["status"] != "pending":
         raise HTTPException(400, "ההזמנה כבר שולמה")
-    drop_shares(con, oid)
     code = body.code.strip().upper()
     base = o["base"] if o["base"] is not None else o["amount"]
     c = con.execute("SELECT * FROM coupons WHERE code = ?", (code,)).fetchone()
@@ -857,7 +751,6 @@ def remove_coupon(oid: int, con=Depends(db), user=Depends(require_user)):
     o = own_order(con, oid, user)
     if o["status"] != "pending":
         raise HTTPException(400, "ההזמנה כבר שולמה")
-    drop_shares(con, oid)
     base = o["base"] if o["base"] is not None else o["amount"]
     con.execute("UPDATE orders SET coupon = NULL, discount = 0, amount = ? WHERE id = ?", (base, oid))
     return order_json(con.execute("SELECT * FROM orders WHERE id = ?", (oid,)).fetchone())
@@ -935,8 +828,7 @@ def admin_overview(con=Depends(db), _=Depends(require_admin)):
            ORDER BY o.id DESC LIMIT 20""").fetchall()
     return {
         "revenue_month": one("SELECT COALESCE(SUM(amount), 0) FROM orders WHERE status IN ('paid', 'shipped') AND created LIKE ?", month + "%"),
-        "awaiting": one("SELECT COUNT(*) FROM orders WHERE status = 'awaiting'")
-                    + one("SELECT COUNT(*) FROM shares WHERE status = 'awaiting'"),
+        "awaiting": one("SELECT COUNT(*) FROM orders WHERE status = 'awaiting'"),
         "users": one("SELECT COUNT(*) FROM users"),
         "schools": one("SELECT COUNT(*) FROM schools WHERE expires >= ?", today()),
         "print_open": one("SELECT COUNT(*) FROM orders WHERE kind = 'print' AND status = 'paid'"),

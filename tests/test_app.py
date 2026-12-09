@@ -339,33 +339,3 @@ def test_admin_delete_user_and_school(mod):
     assert all(x["email"] != "spam@example.com" for x in a.get("/api/admin/users").json())
     me = next(x["id"] for x in a.get("/api/admin/users").json() if x["email"] == "admin@example.com")
     assert a.delete(f"/api/admin/users/{me}").status_code == 400
-
-
-def test_split_subscription_payment(mod):
-    c = client(mod)
-    reg(c, "split@example.com")
-    a = admin(c)
-    a.put("/api/admin/settings", json={"bank_account": "12345"})
-    o = c.post("/api/checkout", json={"kind": "subscription", "seats": 10, "school_name": "בית ספר"}).json()
-    oid = o["order_id"]
-    sh = c.post(f"/api/orders/{oid}/split", json={"parts": 3}).json()["shares"]
-    assert [s["amount"] for s in sh] == [334, 333, 333]  # 1000 split, remainder on the first part
-    anon = TestClient(mod.app)  # payers need no account
-    got = anon.get(f"/api/shares/{sh[1]['token']}").json()
-    assert got["amount"] == 333 and got["parts"] == 3 and got["bank"]["bank_account"] == "12345"
-    assert c.post(f"/api/orders/{oid}/transferred").status_code == 400  # split: pay per part
-    for s in sh:
-        assert anon.post(f"/api/shares/{s['token']}/transferred", json={"payer": "דנה"}).json()["status"] == "awaiting"
-    assert c.post(f"/api/orders/{oid}/coupon", json={"code": "XYZW"}).status_code == 400  # locked once paying
-    waiting = a.get("/api/admin/shares").json()
-    assert len(waiting) == 3 and a.get("/api/admin/overview").json()["awaiting"] == 3
-    a.post(f"/api/admin/shares/{waiting[0]['id']}/confirm")
-    a.post(f"/api/admin/shares/{waiting[1]['id']}/reject")
-    assert c.get("/api/me").json()["school"] is None  # not all parts paid
-    assert c.get("/api/me/purchases").json()[0]["paid_parts"] == 1
-    a.post(f"/api/admin/shares/{waiting[2]['id']}/confirm")
-    anon.post(f"/api/shares/{sh[1]['token']}/transferred", json={"payer": "דנה"})
-    assert a.post(f"/api/admin/shares/{waiting[1]['id']}/confirm").json()["left"] == 0
-    me = c.get("/api/me").json()
-    assert me["school"]["seats"] == 10 and me["user"]["role"] == "coordinator"
-    assert anon.get("/api/shares/nope").status_code == 404
