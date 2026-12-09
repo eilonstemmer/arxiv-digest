@@ -58,7 +58,7 @@ Tests: `pip install pytest httpx && pytest tests`
 
 ## Live (Azure)
 
-https://meirsmat15618.azurewebsites.net/
+https://meirs-materials.azurewebsites.net/
 
 | Resource | Name | Tier |
 |---|---|---|
@@ -77,7 +77,7 @@ Deploy:
 zip -qr app.zip app site requirements.txt -x '*/__pycache__/*'
 # zipdeploy runs the Oryx build (az webapp deploy skipped it and the app failed to start)
 curl -H "Authorization: Bearer $(az account get-access-token --query accessToken -o tsv)" \
-  --data-binary @app.zip 'https://meirsmat15618.scm.azurewebsites.net/api/zipdeploy?isAsync=false'
+  --data-binary @app.zip 'https://meirs-materials.scm.azurewebsites.net/api/zipdeploy?isAsync=false'
 ```
 
 Plan: B1 (~$13/month) with Always On, so the 6-hourly backup runs and custom domains work.
